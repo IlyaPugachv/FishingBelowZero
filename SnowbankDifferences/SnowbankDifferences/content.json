@@ -1,0 +1,3728 @@
+{
+  "schemaVersion": 1,
+  "atlasOrder": {
+    "gear": [
+      "crate",
+      "bucket",
+      "thermos",
+      "mug",
+      "lantern",
+      "stool",
+      "sled",
+      "bag",
+      "tackle",
+      "lunchbox",
+      "kettle",
+      "flask",
+      "shovel",
+      "scoop",
+      "rod",
+      "reel"
+    ],
+    "cloth": [
+      "mitten",
+      "hat",
+      "scarf",
+      "blanket",
+      "cushion",
+      "boot",
+      "strap",
+      "glove",
+      "flag",
+      "pennant",
+      "patch",
+      "pouch",
+      "sock",
+      "towel",
+      "pack",
+      "seat"
+    ],
+    "shore": [
+      "cone",
+      "twig",
+      "reed",
+      "stone",
+      "footprint",
+      "snowball",
+      "log",
+      "stump",
+      "icehole",
+      "iceblock",
+      "sprig",
+      "feather",
+      "shell",
+      "leaf",
+      "track",
+      "driftwood"
+    ],
+    "rig": [
+      "rope",
+      "hook",
+      "float",
+      "spoon",
+      "lid",
+      "buckle",
+      "post",
+      "peg",
+      "ring",
+      "compass",
+      "carabiner",
+      "box",
+      "handle",
+      "bell",
+      "net",
+      "tag"
+    ]
+  },
+  "interfaceArt": [
+    "lakeCover",
+    "iceMark",
+    "miraGuide",
+    "practiceCrate"
+  ],
+  "buttonArt": [
+    "btnMap",
+    "btnJournal",
+    "btnProgress",
+    "btnSettings",
+    "btnHint",
+    "btnLantern",
+    "btnMemory",
+    "btnGuide"
+  ],
+  "locations": [
+    {
+      "id": "L01",
+      "name": "Crate Cove",
+      "background": "lake01",
+      "mapPoint": [0.23, 0.04167],
+      "postcard": {
+        "id": "P01",
+        "caption": "A ribbon of blue ice frames the cove. Even at midnight it keeps a stripe of daylight."
+      },
+      "tasks": [
+        {
+          "id": "L01.day",
+          "mode": "day",
+          "modeName": "Day",
+          "title": "Mittens by the Crate",
+          "difficulty": "Easy",
+          "requires": null,
+          "light": "clear morning",
+          "common": [
+            {
+              "item": "icehole",
+              "box": [0.6, 0.6367, 0.297, 0.2937]
+            },
+            {
+              "item": "rod",
+              "box": [0.882, 0.44, 0.085, 0.1303]
+            },
+            {
+              "item": "scoop",
+              "box": [0.455, 0.826, 0.102, 0.131]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L01.day.01",
+              "item": "mitten",
+              "box": [0.23, 0.7113, 0.117, 0.1923],
+              "kind": "presence",
+              "label": "Wool mitten",
+              "a": "One amber mitten just below the crate",
+              "b": null
+            },
+            {
+              "id": "L01.day.02",
+              "item": "crate",
+              "box": [0.085, 0.368, 0.222, 0.2823],
+              "kind": "shape",
+              "label": "Crate patch",
+              "a": "Round cream patch on the front",
+              "b": "Diamond patch with the same border",
+              "overlayItems": [
+                "patch"
+              ]
+            },
+            {
+              "id": "L01.day.03",
+              "item": "thermos",
+              "box": [0.39, 0.3433, 0.117, 0.2003],
+              "kind": "pattern",
+              "label": "Thermos band",
+              "a": "Red sleeve with a white zigzag",
+              "b": "Blue sleeve with a white stripe"
+            },
+            {
+              "id": "L01.day.04",
+              "item": "float",
+              "box": [0.38, 0.6267, 0.157, 0.1303],
+              "kind": "shape",
+              "label": "Bobber",
+              "a": "Short round cork",
+              "b": "Long pear-shaped cork"
+            },
+            {
+              "id": "L01.day.05",
+              "item": "footprint",
+              "box": [0.722, 0.306, 0.135, 0.2243],
+              "kind": "presence",
+              "label": "Boot print",
+              "a": "A deep tread in the snow",
+              "b": null
+            },
+            {
+              "id": "L01.day.06",
+              "item": "mug",
+              "box": [0.075, 0.7647, 0.082, 0.139],
+              "kind": "orientation",
+              "label": "Mug handle",
+              "a": "Enamel handle on the left",
+              "b": "Enamel handle on the right"
+            }
+          ]
+        },
+        {
+          "id": "L01.night",
+          "mode": "night",
+          "modeName": "Night",
+          "title": "Striped Thermos",
+          "difficulty": "Easy",
+          "requires": "L01.day",
+          "light": "lantern amber",
+          "common": [
+            {
+              "item": "blanket",
+              "box": [0.63, 0.5947, 0.297, 0.3223]
+            },
+            {
+              "item": "lantern",
+              "box": [0.03, 0.3833, 0.107, 0.187]
+            },
+            {
+              "item": "cone",
+              "box": [0.452, 0.8933, 0.095, 0.077]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L01.night.01",
+              "item": "thermos",
+              "box": [0.195, 0.346, 0.202, 0.2643],
+              "kind": "count",
+              "label": "Flask rings",
+              "a": "Two wide ivory rings",
+              "b": "One wide ivory ring"
+            },
+            {
+              "id": "L01.night.02",
+              "item": "box",
+              "box": [0.77, 0.3247, 0.147, 0.2057],
+              "kind": "shape",
+              "label": "Tin lid",
+              "a": "Square brass lid",
+              "b": "Circular brass lid"
+            },
+            {
+              "id": "L01.night.03",
+              "item": "hat",
+              "box": [0.575, 0.368, 0.132, 0.1757],
+              "kind": "presence",
+              "label": "Knitted hat",
+              "a": "Dark blue hat with a pale rim",
+              "b": null
+            },
+            {
+              "id": "L01.night.04",
+              "item": "reel",
+              "box": [0.46, 0.6233, 0.097, 0.2003],
+              "kind": "orientation",
+              "label": "Reel crank",
+              "a": "Crank points up",
+              "b": "Crank points down"
+            },
+            {
+              "id": "L01.night.05",
+              "item": "bag",
+              "box": [0.22, 0.7333, 0.177, 0.197],
+              "kind": "state",
+              "label": "Lunch bag",
+              "a": "Flap folded back over a dark opening",
+              "b": "Flap buckled shut",
+              "overlayItems": [
+                "buckle"
+              ]
+            },
+            {
+              "id": "L01.night.06",
+              "item": "scarf",
+              "box": [0.062, 0.6927, 0.095, 0.171],
+              "kind": "pattern",
+              "label": "Scarf ends",
+              "a": "Two contrasting fringed tips",
+              "b": "Two plain blunt tips"
+            }
+          ]
+        },
+        {
+          "id": "L01.lantern",
+          "mode": "lantern",
+          "modeName": "Lantern Hunt",
+          "title": "Brass in the Snow",
+          "difficulty": "Easy",
+          "requires": "L01.night",
+          "light": "blue night",
+          "common": [
+            {
+              "item": "crate",
+              "box": [0.365, 0.4713, 0.292, 0.3123]
+            },
+            {
+              "item": "icehole",
+              "box": [0.08, 0.6213, 0.197, 0.2823]
+            },
+            {
+              "item": "lantern",
+              "box": [0.07, 0.3433, 0.137, 0.187]
+            },
+            {
+              "item": "float",
+              "box": [0.262, 0.3333, 0.135, 0.0903]
+            },
+            {
+              "item": "bucket",
+              "box": [0.805, 0.386, 0.132, 0.2243]
+            },
+            {
+              "item": "boot",
+              "box": [0.42, 0.8313, 0.177, 0.1257]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L01.lantern.01",
+              "item": "ring",
+              "box": [0.565, 0.288, 0.142, 0.1357],
+              "kind": "shape",
+              "label": "Brass ring",
+              "a": "Closed ring",
+              "b": "Open C-shaped ring"
+            },
+            {
+              "id": "L01.lantern.02",
+              "item": "buckle",
+              "box": [0.73, 0.69, 0.107, 0.227],
+              "kind": "count",
+              "label": "Cargo buckle",
+              "a": "Two crossbars",
+              "b": "One crossbar"
+            },
+            {
+              "id": "L01.lantern.03",
+              "item": "tag",
+              "box": [0.86, 0.7467, 0.107, 0.1303],
+              "kind": "presence",
+              "label": "Luggage tag",
+              "a": null,
+              "b": "Orange tag on a short cord"
+            }
+          ]
+        },
+        {
+          "id": "L01.memory",
+          "mode": "memory",
+          "modeName": "Frozen Memory",
+          "title": "The Last Cup",
+          "difficulty": "Easy",
+          "requires": "L01.night",
+          "light": "pearl dawn",
+          "common": [
+            {
+              "item": "stool",
+              "box": [0.32, 0.666, 0.297, 0.2777]
+            },
+            {
+              "item": "kettle",
+              "box": [0.745, 0.3647, 0.202, 0.2723]
+            },
+            {
+              "item": "bag",
+              "box": [0.56, 0.368, 0.107, 0.2157]
+            },
+            {
+              "item": "mug",
+              "box": [0.06, 0.3567, 0.187, 0.2003]
+            },
+            {
+              "item": "footprint",
+              "box": [0.172, 0.64, 0.105, 0.1303]
+            },
+            {
+              "item": "mitten",
+              "box": [0.885, 0.786, 0.072, 0.1177]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L01.memory.01",
+              "item": "spoon",
+              "box": [0.35, 0.3247, 0.117, 0.179],
+              "kind": "orientation",
+              "label": "Tea spoon",
+              "a": "Bowl points left",
+              "b": "Bowl points right"
+            },
+            {
+              "id": "L01.memory.02",
+              "item": "lunchbox",
+              "box": [0.705, 0.7147, 0.122, 0.2157],
+              "kind": "state",
+              "label": "Lunch tin",
+              "a": "Hinged lid standing open",
+              "b": "Lid closed flat"
+            },
+            {
+              "id": "L01.memory.03",
+              "item": "sock",
+              "box": [0.05, 0.7433, 0.087, 0.2003],
+              "kind": "pattern",
+              "label": "Wool sock",
+              "a": "Striped heel",
+              "b": "Checked heel"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "L02",
+      "name": "Red Tent",
+      "background": "lake02",
+      "mapPoint": [0.32, 0.125],
+      "postcard": {
+        "id": "P02",
+        "caption": "The tent glows long before the stars come out. From the ridge it looks like a coal in the snow."
+      },
+      "tasks": [
+        {
+          "id": "L02.day",
+          "mode": "day",
+          "modeName": "Day",
+          "title": "Red Tent",
+          "difficulty": "Easy",
+          "requires": null,
+          "light": "low winter sun",
+          "common": [
+            {
+              "item": "pack",
+              "box": [0.73, 0.6393, 0.207, 0.2643]
+            },
+            {
+              "item": "rope",
+              "box": [0.185, 0.698, 0.102, 0.219]
+            },
+            {
+              "item": "boot",
+              "box": [0.42, 0.8213, 0.167, 0.1357]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L02.day.01",
+              "item": "flag",
+              "box": [0.79, 0.3433, 0.137, 0.187],
+              "kind": "presence",
+              "label": "Tent flag",
+              "a": "Small gold flag on a short staff",
+              "b": null
+            },
+            {
+              "id": "L02.day.02",
+              "item": "pouch",
+              "box": [0.622, 0.3333, 0.135, 0.0903],
+              "kind": "shape",
+              "label": "Spare pocket",
+              "a": "Square pocket with a straight flap",
+              "b": "Round pocket with a curved flap"
+            },
+            {
+              "id": "L02.day.03",
+              "item": "stool",
+              "box": [0.375, 0.4793, 0.282, 0.3043],
+              "kind": "pattern",
+              "label": "Stool fabric",
+              "a": "Green seat with a cream cross",
+              "b": "Orange seat with cream diagonal bands"
+            },
+            {
+              "id": "L02.day.04",
+              "item": "bucket",
+              "box": [0.07, 0.378, 0.157, 0.2323],
+              "kind": "orientation",
+              "label": "Pail handle",
+              "a": "Bail raised in an arch",
+              "b": "Bail folded down",
+              "overlayItems": [
+                "handle"
+              ]
+            },
+            {
+              "id": "L02.day.05",
+              "item": "snowball",
+              "box": [0.055, 0.7147, 0.082, 0.1623],
+              "kind": "presence",
+              "label": "Snowball",
+              "a": "One packed ball of snow",
+              "b": null
+            },
+            {
+              "id": "L02.day.06",
+              "item": "thermos",
+              "box": [0.31, 0.29, 0.147, 0.1337],
+              "kind": "pattern",
+              "label": "Travel flask",
+              "a": "One dark band around the middle",
+              "b": "Plain metal sleeve"
+            }
+          ]
+        },
+        {
+          "id": "L02.night",
+          "mode": "night",
+          "modeName": "Night",
+          "title": "Evening Tent",
+          "difficulty": "Easy",
+          "requires": "L02.day",
+          "light": "warm canvas",
+          "common": [
+            {
+              "item": "sled",
+              "box": [0.175, 0.7333, 0.282, 0.2103]
+            },
+            {
+              "item": "thermos",
+              "box": [0.85, 0.7593, 0.107, 0.131]
+            },
+            {
+              "item": "peg",
+              "box": [0.085, 0.6447, 0.042, 0.139]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L02.night.01",
+              "item": "lantern",
+              "box": [0.52, 0.3013, 0.267, 0.269],
+              "kind": "shape",
+              "label": "Lantern roof",
+              "a": "A smooth dome",
+              "b": "A flat cap with a broad lip"
+            },
+            {
+              "id": "L02.night.02",
+              "item": "cushion",
+              "box": [0.26, 0.3967, 0.167, 0.227],
+              "kind": "presence",
+              "label": "Sled cushion",
+              "a": "Ochre cushion put aside",
+              "b": null
+            },
+            {
+              "id": "L02.night.03",
+              "item": "rope",
+              "box": [0.682, 0.72, 0.135, 0.237],
+              "kind": "state",
+              "label": "Tow rope",
+              "a": "A large loop tied at the end",
+              "b": "Loose straight end"
+            },
+            {
+              "id": "L02.night.04",
+              "item": "mug",
+              "box": [0.875, 0.506, 0.092, 0.1577],
+              "kind": "orientation",
+              "label": "Tin cup",
+              "a": "Handle faces left",
+              "b": "Handle faces right"
+            },
+            {
+              "id": "L02.night.05",
+              "item": "track",
+              "box": [0.05, 0.3513, 0.127, 0.219],
+              "kind": "presence",
+              "label": "Paw print",
+              "a": "A round paw print in the snow",
+              "b": null
+            },
+            {
+              "id": "L02.night.06",
+              "item": "bag",
+              "box": [0.505, 0.6613, 0.092, 0.189],
+              "kind": "count",
+              "label": "Canvas case",
+              "a": "Two clasp tabs",
+              "b": "One clasp tab"
+            }
+          ]
+        },
+        {
+          "id": "L02.lantern",
+          "mode": "lantern",
+          "modeName": "Lantern Hunt",
+          "title": "Under the Hood",
+          "difficulty": "Easy",
+          "requires": "L02.night",
+          "light": "midnight",
+          "common": [
+            {
+              "item": "pack",
+              "box": [0.702, 0.53, 0.205, 0.307]
+            },
+            {
+              "item": "hat",
+              "box": [0.855, 0.32, 0.102, 0.157]
+            },
+            {
+              "item": "ring",
+              "box": [0.61, 0.306, 0.157, 0.171]
+            },
+            {
+              "item": "scarf",
+              "box": [0.485, 0.8313, 0.152, 0.1123]
+            },
+            {
+              "item": "stool",
+              "box": [0.24, 0.7413, 0.147, 0.2157]
+            },
+            {
+              "item": "twig",
+              "box": [0.04, 0.7567, 0.147, 0.147]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L02.lantern.01",
+              "item": "lantern",
+              "box": [0.292, 0.4267, 0.225, 0.2637],
+              "kind": "count",
+              "label": "Lamp clips",
+              "a": "Two dark brackets below the hood",
+              "b": "One dark bracket below the hood"
+            },
+            {
+              "id": "L02.lantern.02",
+              "item": "peg",
+              "box": [0.575, 0.586, 0.062, 0.1843],
+              "kind": "shape",
+              "label": "Tent peg",
+              "a": "Hooked head",
+              "b": "Straight T-shaped head"
+            },
+            {
+              "id": "L02.lantern.03",
+              "item": "pennant",
+              "box": [0.06, 0.458, 0.137, 0.2457],
+              "kind": "orientation",
+              "label": "Wind pennant",
+              "a": "Tail flies to the right",
+              "b": "Tail flies to the left"
+            }
+          ]
+        },
+        {
+          "id": "L02.memory",
+          "mode": "memory",
+          "modeName": "Frozen Memory",
+          "title": "Ready to Leave",
+          "difficulty": "Easy",
+          "requires": "L02.night",
+          "light": "late afternoon",
+          "common": [
+            {
+              "item": "crate",
+              "box": [0.6, 0.6347, 0.297, 0.2957]
+            },
+            {
+              "item": "strap",
+              "box": [0.392, 0.3433, 0.115, 0.2003]
+            },
+            {
+              "item": "hat",
+              "box": [0.735, 0.32, 0.122, 0.2103]
+            },
+            {
+              "item": "tackle",
+              "box": [0.39, 0.6127, 0.147, 0.1443]
+            },
+            {
+              "item": "thermos",
+              "box": [0.065, 0.7647, 0.092, 0.139]
+            },
+            {
+              "item": "footprint",
+              "box": [0.44, 0.808, 0.117, 0.149]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L02.memory.01",
+              "item": "sled",
+              "box": [0.06, 0.37, 0.247, 0.2803],
+              "kind": "position",
+              "label": "Tow coil",
+              "a": "Rope coil rests inside the sled",
+              "b": "Rope coil hangs outside the right rail",
+              "overlayItems": [
+                "rope"
+              ]
+            },
+            {
+              "id": "L02.memory.02",
+              "item": "patch",
+              "box": [0.242, 0.7333, 0.105, 0.1703],
+              "kind": "pattern",
+              "label": "Repair badge",
+              "a": "Embroidered spruce",
+              "b": "Embroidered snowflake"
+            },
+            {
+              "id": "L02.memory.03",
+              "item": "bell",
+              "box": [0.895, 0.426, 0.072, 0.1443],
+              "kind": "presence",
+              "label": "Small bell",
+              "a": null,
+              "b": "Brass tent bell"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "L03",
+      "name": "Sled Pass",
+      "background": "lake03",
+      "mapPoint": [0.65, 0.20833],
+      "postcard": {
+        "id": "P03",
+        "caption": "The runners leave two bright lines across the saddle. The wind has already filled the first turn."
+      },
+      "tasks": [
+        {
+          "id": "L03.day",
+          "mode": "day",
+          "modeName": "Day",
+          "title": "Morning Sled",
+          "difficulty": "Easy",
+          "requires": null,
+          "light": "apricot dawn",
+          "common": [
+            {
+              "item": "crate",
+              "box": [0.6, 0.328, 0.237, 0.2823]
+            },
+            {
+              "item": "track",
+              "box": [0.462, 0.6233, 0.095, 0.2003]
+            },
+            {
+              "item": "boot",
+              "box": [0.895, 0.4133, 0.072, 0.157]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L03.day.01",
+              "item": "sled",
+              "box": [0.08, 0.6127, 0.307, 0.3043],
+              "kind": "pattern",
+              "label": "Sled pad",
+              "a": "Blue pad with a light cross",
+              "b": "Rust pad with a pale border",
+              "overlayItems": [
+                "cushion"
+              ]
+            },
+            {
+              "id": "L03.day.02",
+              "item": "rope",
+              "box": [0.105, 0.3247, 0.132, 0.2057],
+              "kind": "presence",
+              "label": "Coiled line",
+              "a": "Broad rope coil",
+              "b": null
+            },
+            {
+              "id": "L03.day.03",
+              "item": "buckle",
+              "box": [0.31, 0.368, 0.137, 0.1757],
+              "kind": "shape",
+              "label": "Harness buckle",
+              "a": "Oval frame",
+              "b": "Square frame"
+            },
+            {
+              "id": "L03.day.04",
+              "item": "tackle",
+              "box": [0.6, 0.7033, 0.177, 0.227],
+              "kind": "count",
+              "label": "Tackle clasps",
+              "a": "Three brass clasps",
+              "b": "Two brass clasps"
+            },
+            {
+              "id": "L03.day.05",
+              "item": "blanket",
+              "box": [0.862, 0.7067, 0.095, 0.157],
+              "kind": "pattern",
+              "label": "Folded throw",
+              "a": "Striped outer fold",
+              "b": "Plain outer fold"
+            },
+            {
+              "id": "L03.day.06",
+              "item": "twig",
+              "box": [0.485, 0.8793, 0.082, 0.091],
+              "kind": "presence",
+              "label": "Broken twig",
+              "a": "Forked branch",
+              "b": null
+            }
+          ]
+        },
+        {
+          "id": "L03.night",
+          "mode": "night",
+          "modeName": "Night",
+          "title": "Silver Pail",
+          "difficulty": "Medium",
+          "requires": "L03.day",
+          "light": "silver moon",
+          "common": [
+            {
+              "item": "lantern",
+              "box": [0.51, 0.3513, 0.117, 0.1923]
+            },
+            {
+              "item": "pouch",
+              "box": [0.65, 0.7013, 0.127, 0.2023]
+            },
+            {
+              "item": "stone",
+              "box": [0.862, 0.7567, 0.095, 0.147]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L03.night.01",
+              "item": "bucket",
+              "box": [0.725, 0.4, 0.212, 0.2503],
+              "kind": "shape",
+              "label": "Pail grip",
+              "a": "Thick curved cork grip",
+              "b": "Flat rectangular grip",
+              "overlayItems": [
+                "handle"
+              ]
+            },
+            {
+              "id": "L03.night.02",
+              "item": "lid",
+              "box": [0.47, 0.6127, 0.147, 0.1443],
+              "kind": "presence",
+              "label": "Spare lid",
+              "a": "Lid resting on the ice",
+              "b": null
+            },
+            {
+              "id": "L03.night.03",
+              "item": "sled",
+              "box": [0.125, 0.6447, 0.272, 0.2857],
+              "kind": "pattern",
+              "label": "Sled reflector",
+              "a": "Round white reflector",
+              "b": "Rectangular amber reflector"
+            },
+            {
+              "id": "L03.night.04",
+              "item": "flag",
+              "box": [0.05, 0.408, 0.087, 0.1623],
+              "kind": "orientation",
+              "label": "Trail flag",
+              "a": "Cloth streams uphill to the left",
+              "b": "Cloth streams downhill to the right"
+            },
+            {
+              "id": "L03.night.05",
+              "item": "strap",
+              "box": [0.14, 0.29, 0.157, 0.2403],
+              "kind": "count",
+              "label": "Tie-down",
+              "a": "A pair of tie-down straps",
+              "b": "A single strap"
+            },
+            {
+              "id": "L03.night.06",
+              "item": "glove",
+              "box": [0.462, 0.84, 0.115, 0.117],
+              "kind": "pattern",
+              "label": "Work glove",
+              "a": "Dark leather palm with a cross",
+              "b": "Light palm with two bars"
+            }
+          ]
+        },
+        {
+          "id": "L03.lantern",
+          "mode": "lantern",
+          "modeName": "Lantern Hunt",
+          "title": "Lost on the Pass",
+          "difficulty": "Medium",
+          "requires": "L03.night",
+          "light": "starlight",
+          "common": [
+            {
+              "item": "sled",
+              "box": [0.405, 0.666, 0.282, 0.2777]
+            },
+            {
+              "item": "crate",
+              "box": [0.07, 0.3647, 0.207, 0.2723]
+            },
+            {
+              "item": "lantern",
+              "box": [0.33, 0.368, 0.127, 0.2157]
+            },
+            {
+              "item": "footprint",
+              "box": [0.772, 0.3567, 0.165, 0.2003]
+            },
+            {
+              "item": "flask",
+              "box": [0.755, 0.64, 0.092, 0.1303]
+            },
+            {
+              "item": "bag",
+              "box": [0.18, 0.7327, 0.137, 0.1977]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L03.lantern.01",
+              "item": "boot",
+              "box": [0.555, 0.3247, 0.102, 0.179],
+              "kind": "orientation",
+              "label": "Trail boot",
+              "a": "Toe turned inward to the left",
+              "b": "Toe turned right"
+            },
+            {
+              "id": "L03.lantern.02",
+              "item": "compass",
+              "box": [0.88, 0.7413, 0.087, 0.2023],
+              "kind": "shape",
+              "label": "Compass body",
+              "a": "Round compass case",
+              "b": "Octagonal case"
+            },
+            {
+              "id": "L03.lantern.03",
+              "item": "hook",
+              "box": [0.04, 0.77, 0.107, 0.1337],
+              "kind": "presence",
+              "label": "Tow hook",
+              "a": "Red tow hook in the snow",
+              "b": null
+            }
+          ]
+        },
+        {
+          "id": "L03.memory",
+          "mode": "memory",
+          "modeName": "Frozen Memory",
+          "title": "Tied for the Climb",
+          "difficulty": "Medium",
+          "requires": "L03.night",
+          "light": "cloudy noon",
+          "common": [
+            {
+              "item": "sled",
+              "box": [0.55, 0.7333, 0.307, 0.2103]
+            },
+            {
+              "item": "rope",
+              "box": [0.845, 0.3593, 0.112, 0.211]
+            },
+            {
+              "item": "pouch",
+              "box": [0.59, 0.4047, 0.147, 0.219]
+            },
+            {
+              "item": "snowball",
+              "box": [0.4, 0.6613, 0.117, 0.189]
+            },
+            {
+              "item": "peg",
+              "box": [0.062, 0.7433, 0.095, 0.147]
+            },
+            {
+              "item": "twig",
+              "box": [0.905, 0.6667, 0.032, 0.117]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L03.memory.01",
+              "item": "pack",
+              "box": [0.22, 0.3193, 0.277, 0.251],
+              "kind": "state",
+              "label": "Rucksack",
+              "a": "Main flap wide open",
+              "b": "Main flap fastened shut"
+            },
+            {
+              "id": "L03.memory.02",
+              "item": "carabiner",
+              "box": [0.205, 0.698, 0.132, 0.259],
+              "kind": "count",
+              "label": "Climbing clips",
+              "a": "Two interlocked clips",
+              "b": "One clip"
+            },
+            {
+              "id": "L03.memory.03",
+              "item": "tag",
+              "box": [0.05, 0.488, 0.107, 0.1757],
+              "kind": "shape",
+              "label": "Route marker",
+              "a": "Notched arrow-shaped tag",
+              "b": "Blunt rectangular tag"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "L04",
+      "name": "Pine Shore",
+      "background": "lake04",
+      "mapPoint": [0.76, 0.29167],
+      "postcard": {
+        "id": "P04",
+        "caption": "A cone dropped while the lake was still. One small sound carried all the way to the far bank."
+      },
+      "tasks": [
+        {
+          "id": "L04.day",
+          "mode": "day",
+          "modeName": "Day",
+          "title": "Pine Shore",
+          "difficulty": "Medium",
+          "requires": null,
+          "light": "gold needles",
+          "common": [
+            {
+              "item": "stump",
+              "box": [0.1, 0.56, 0.217, 0.277]
+            },
+            {
+              "item": "crate",
+              "box": [0.255, 0.306, 0.142, 0.171]
+            },
+            {
+              "item": "mug",
+              "box": [0.63, 0.7513, 0.147, 0.2057]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L04.day.01",
+              "item": "sprig",
+              "box": [0.48, 0.3947, 0.247, 0.2957],
+              "kind": "shape",
+              "label": "Pine tip",
+              "a": "Wide fork at the tip",
+              "b": "One straight tip"
+            },
+            {
+              "id": "L04.day.02",
+              "item": "cone",
+              "box": [0.382, 0.57, 0.075, 0.2003],
+              "kind": "presence",
+              "label": "Fallen cone",
+              "a": "A single russet cone",
+              "b": null
+            },
+            {
+              "id": "L04.day.03",
+              "item": "scarf",
+              "box": [0.075, 0.32, 0.102, 0.157],
+              "kind": "pattern",
+              "label": "Wool scarf",
+              "a": "Forest green with a chevron",
+              "b": "Amber with a broad stripe"
+            },
+            {
+              "id": "L04.day.04",
+              "item": "thermos",
+              "box": [0.81, 0.466, 0.137, 0.2377],
+              "kind": "shape",
+              "label": "Thermos cap",
+              "a": "Convex cap",
+              "b": "Flat cap"
+            },
+            {
+              "id": "L04.day.05",
+              "item": "boot",
+              "box": [0.385, 0.8313, 0.152, 0.1123],
+              "kind": "pattern",
+              "label": "Rubber boot",
+              "a": "Round toe patch",
+              "b": "Square toe patch"
+            },
+            {
+              "id": "L04.day.06",
+              "item": "iceblock",
+              "box": [0.83, 0.7547, 0.127, 0.149],
+              "kind": "presence",
+              "label": "Loose ice",
+              "a": "One slab of blue ice",
+              "b": null
+            }
+          ]
+        },
+        {
+          "id": "L04.night",
+          "mode": "night",
+          "modeName": "Night",
+          "title": "Snowy Bench",
+          "difficulty": "Medium",
+          "requires": "L04.day",
+          "light": "firelight",
+          "common": [
+            {
+              "item": "lantern",
+              "box": [0.575, 0.29, 0.132, 0.1337]
+            },
+            {
+              "item": "stool",
+              "box": [0.72, 0.72, 0.117, 0.197]
+            },
+            {
+              "item": "footprint",
+              "box": [0.885, 0.7327, 0.082, 0.1443]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L04.night.01",
+              "item": "log",
+              "box": [0.36, 0.4713, 0.297, 0.3123],
+              "kind": "count",
+              "label": "Bench slats",
+              "a": "Three broad planks across the log",
+              "b": "Two broad planks across the log",
+              "overlayItems": [
+                "seat"
+              ]
+            },
+            {
+              "id": "L04.night.02",
+              "item": "hat",
+              "box": [0.07, 0.3413, 0.137, 0.189],
+              "kind": "presence",
+              "label": "Spare beanie",
+              "a": "A green beanie",
+              "b": null
+            },
+            {
+              "id": "L04.night.03",
+              "item": "bag",
+              "box": [0.082, 0.6233, 0.195, 0.2803],
+              "kind": "pattern",
+              "label": "Picnic bag",
+              "a": "Red bag with a grid",
+              "b": "Green bag with diagonal stitching"
+            },
+            {
+              "id": "L04.night.04",
+              "item": "kettle",
+              "box": [0.805, 0.4, 0.132, 0.2103],
+              "kind": "orientation",
+              "label": "Kettle spout",
+              "a": "Spout facing the bench on the left",
+              "b": "Spout facing right"
+            },
+            {
+              "id": "L04.night.05",
+              "item": "snowball",
+              "box": [0.25, 0.3193, 0.147, 0.1043],
+              "kind": "presence",
+              "label": "Clump of snow",
+              "a": null,
+              "b": "Large snow clump"
+            },
+            {
+              "id": "L04.night.06",
+              "item": "spoon",
+              "box": [0.435, 0.8313, 0.162, 0.1257],
+              "kind": "shape",
+              "label": "Wooden spoon",
+              "a": "Round bowl",
+              "b": "Flat squared bowl"
+            }
+          ]
+        },
+        {
+          "id": "L04.lantern",
+          "mode": "lantern",
+          "modeName": "Lantern Hunt",
+          "title": "Pine Shadows",
+          "difficulty": "Medium",
+          "requires": "L04.night",
+          "light": "deep blue",
+          "common": [
+            {
+              "item": "log",
+              "box": [0.632, 0.5947, 0.295, 0.3223]
+            },
+            {
+              "item": "lantern",
+              "box": [0.795, 0.3167, 0.122, 0.2137]
+            },
+            {
+              "item": "bag",
+              "box": [0.56, 0.4, 0.147, 0.1437]
+            },
+            {
+              "item": "kettle",
+              "box": [0.245, 0.7193, 0.152, 0.211]
+            },
+            {
+              "item": "sprig",
+              "box": [0.06, 0.6847, 0.097, 0.179]
+            },
+            {
+              "item": "flask",
+              "box": [0.43, 0.8613, 0.117, 0.109]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L04.lantern.01",
+              "item": "stump",
+              "box": [0.182, 0.33, 0.215, 0.2803],
+              "kind": "count",
+              "label": "Cut timber",
+              "a": "Two cut stumps side by side",
+              "b": "One short stump"
+            },
+            {
+              "id": "L04.lantern.02",
+              "item": "feather",
+              "box": [0.475, 0.6533, 0.082, 0.1703],
+              "kind": "presence",
+              "label": "Owl feather",
+              "a": null,
+              "b": "Pale feather with a dark tip"
+            },
+            {
+              "id": "L04.lantern.03",
+              "item": "twig",
+              "box": [0.04, 0.3993, 0.097, 0.171],
+              "kind": "orientation",
+              "label": "Y-shaped twig",
+              "a": "Fork faces the sky",
+              "b": "Fork points down"
+            }
+          ]
+        },
+        {
+          "id": "L04.memory",
+          "mode": "memory",
+          "modeName": "Frozen Memory",
+          "title": "Under the Boughs",
+          "difficulty": "Medium",
+          "requires": "L04.night",
+          "light": "green twilight",
+          "common": [
+            {
+              "item": "log",
+              "box": [0.1, 0.6447, 0.297, 0.2857]
+            },
+            {
+              "item": "mug",
+              "box": [0.512, 0.3413, 0.115, 0.2023]
+            },
+            {
+              "item": "pack",
+              "box": [0.175, 0.29, 0.122, 0.2403]
+            },
+            {
+              "item": "sprig",
+              "box": [0.47, 0.6267, 0.147, 0.1303]
+            },
+            {
+              "item": "cone",
+              "box": [0.865, 0.7727, 0.092, 0.131]
+            },
+            {
+              "item": "hat",
+              "box": [0.05, 0.418, 0.087, 0.1523]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L04.memory.01",
+              "item": "blanket",
+              "box": [0.69, 0.368, 0.247, 0.2823],
+              "kind": "pattern",
+              "label": "Picnic rug",
+              "a": "Diamond weave",
+              "b": "Broad cross checks"
+            },
+            {
+              "id": "L04.memory.02",
+              "item": "lunchbox",
+              "box": [0.672, 0.7033, 0.105, 0.2003],
+              "kind": "state",
+              "label": "Food tin",
+              "a": "Lid tipped open over a dark lining",
+              "b": "Lid snapped shut",
+              "overlayItems": [
+                "lid"
+              ]
+            },
+            {
+              "id": "L04.memory.03",
+              "item": "hook",
+              "box": [0.475, 0.84, 0.102, 0.117],
+              "kind": "count",
+              "label": "Hanging hooks",
+              "a": "Two curved hooks",
+              "b": "Three curved hooks"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "L05",
+      "name": "Quiet Jetty",
+      "background": "lake05",
+      "mapPoint": [0.53, 0.375],
+      "postcard": {
+        "id": "P05",
+        "caption": "One board creaks on the walk out. On the way back you know exactly where to step."
+      },
+      "tasks": [
+        {
+          "id": "L05.day",
+          "mode": "day",
+          "modeName": "Day",
+          "title": "Quiet Jetty",
+          "difficulty": "Medium",
+          "requires": null,
+          "light": "steel morning",
+          "common": [
+            {
+              "item": "net",
+              "box": [0.21, 0.3113, 0.287, 0.259]
+            },
+            {
+              "item": "icehole",
+              "box": [0.202, 0.688, 0.135, 0.269]
+            },
+            {
+              "item": "twig",
+              "box": [0.905, 0.6367, 0.032, 0.147]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L05.day.01",
+              "item": "post",
+              "box": [0.55, 0.7333, 0.307, 0.2103],
+              "kind": "state",
+              "label": "Mooring ring",
+              "a": "Square mooring post with a brass ring",
+              "b": "Square post with the ring removed",
+              "overlayItems": [
+                "ring"
+              ]
+            },
+            {
+              "id": "L05.day.02",
+              "item": "post",
+              "box": [0.845, 0.3593, 0.112, 0.211],
+              "kind": "shape",
+              "label": "Pier cap",
+              "a": "Flat wooden cap",
+              "b": "Rounded cap"
+            },
+            {
+              "id": "L05.day.03",
+              "item": "thermos",
+              "box": [0.59, 0.4047, 0.147, 0.219],
+              "kind": "pattern",
+              "label": "Flask collar",
+              "a": "Green diamond collar",
+              "b": "White striped collar"
+            },
+            {
+              "id": "L05.day.04",
+              "item": "bucket",
+              "box": [0.4, 0.6613, 0.117, 0.189],
+              "kind": "orientation",
+              "label": "Bail",
+              "a": "Handle upright",
+              "b": "Handle folded against the rim",
+              "overlayItems": [
+                "handle"
+              ]
+            },
+            {
+              "id": "L05.day.05",
+              "item": "rope",
+              "box": [0.052, 0.49, 0.105, 0.1737],
+              "kind": "presence",
+              "label": "Dock line",
+              "a": "A dark length of coiled rope",
+              "b": null
+            },
+            {
+              "id": "L05.day.06",
+              "item": "float",
+              "box": [0.075, 0.7733, 0.082, 0.117],
+              "kind": "count",
+              "label": "Cork floats",
+              "a": "Two tethered floats",
+              "b": "One float"
+            }
+          ]
+        },
+        {
+          "id": "L05.night",
+          "mode": "night",
+          "modeName": "Night",
+          "title": "Twin Stools",
+          "difficulty": "Medium",
+          "requires": "L05.day",
+          "light": "lamplit planks",
+          "common": [
+            {
+              "item": "lantern",
+              "box": [0.55, 0.3327, 0.107, 0.171]
+            },
+            {
+              "item": "tackle",
+              "box": [0.75, 0.3647, 0.187, 0.1923]
+            },
+            {
+              "item": "iceblock",
+              "box": [0.062, 0.768, 0.085, 0.1357]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L05.night.01",
+              "item": "stool",
+              "box": [0.085, 0.3567, 0.192, 0.2803],
+              "kind": "pattern",
+              "label": "Left seat",
+              "a": "Blue seat with a wide pinstripe",
+              "b": "Red seat with a central circle"
+            },
+            {
+              "id": "L05.night.02",
+              "item": "stool",
+              "box": [0.39, 0.68, 0.297, 0.2637],
+              "kind": "state",
+              "label": "Right seat",
+              "a": "Backrest unfolded",
+              "b": "Backrest tucked below the seat"
+            },
+            {
+              "id": "L05.night.03",
+              "item": "mug",
+              "box": [0.745, 0.626, 0.102, 0.1443],
+              "kind": "presence",
+              "label": "Coffee cup",
+              "a": null,
+              "b": "Dented pewter mug"
+            },
+            {
+              "id": "L05.night.04",
+              "item": "bag",
+              "box": [0.35, 0.378, 0.107, 0.2057],
+              "kind": "count",
+              "label": "Carryall",
+              "a": "Two metal buckles",
+              "b": "One buckle",
+              "overlayItems": [
+                "buckle"
+              ]
+            },
+            {
+              "id": "L05.night.05",
+              "item": "rod",
+              "box": [0.17, 0.7147, 0.147, 0.2157],
+              "kind": "orientation",
+              "label": "Ice rod",
+              "a": "Short rod with handle to the left",
+              "b": "Handle to the right"
+            },
+            {
+              "id": "L05.night.06",
+              "item": "boot",
+              "box": [0.882, 0.7433, 0.085, 0.2003],
+              "kind": "shape",
+              "label": "Heel guard",
+              "a": "Triangular guard",
+              "b": "Square guard"
+            }
+          ]
+        },
+        {
+          "id": "L05.lantern",
+          "mode": "lantern",
+          "modeName": "Lantern Hunt",
+          "title": "Mooring Lights",
+          "difficulty": "Medium",
+          "requires": "L05.night",
+          "light": "harbour glow",
+          "common": [
+            {
+              "item": "net",
+              "box": [0.085, 0.4, 0.222, 0.2503]
+            },
+            {
+              "item": "post",
+              "box": [0.62, 0.6527, 0.277, 0.2777]
+            },
+            {
+              "item": "lantern",
+              "box": [0.37, 0.3513, 0.137, 0.1923]
+            },
+            {
+              "item": "bucket",
+              "box": [0.402, 0.5947, 0.135, 0.1623]
+            },
+            {
+              "item": "rope",
+              "box": [0.255, 0.7033, 0.092, 0.2003]
+            },
+            {
+              "item": "icehole",
+              "box": [0.05, 0.7867, 0.107, 0.117]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L05.lantern.01",
+              "item": "bell",
+              "box": [0.725, 0.306, 0.132, 0.2243],
+              "kind": "shape",
+              "label": "Signal bell",
+              "a": "Bell with scalloped edge",
+              "b": "Bell with straight rim"
+            },
+            {
+              "id": "L05.lantern.02",
+              "item": "ring",
+              "box": [0.88, 0.418, 0.087, 0.1523],
+              "kind": "presence",
+              "label": "Iron loop",
+              "a": "Black iron loop",
+              "b": null
+            },
+            {
+              "id": "L05.lantern.03",
+              "item": "hook",
+              "box": [0.42, 0.808, 0.137, 0.149],
+              "kind": "orientation",
+              "label": "Boat hook",
+              "a": "Hook opens to the left",
+              "b": "Hook opens to the right"
+            }
+          ]
+        },
+        {
+          "id": "L05.memory",
+          "mode": "memory",
+          "modeName": "Frozen Memory",
+          "title": "Between the Pilings",
+          "difficulty": "Medium",
+          "requires": "L05.night",
+          "light": "misty dawn",
+          "common": [
+            {
+              "item": "post",
+              "box": [0.08, 0.5967, 0.307, 0.3203]
+            },
+            {
+              "item": "stool",
+              "box": [0.105, 0.3467, 0.132, 0.1837]
+            },
+            {
+              "item": "flask",
+              "box": [0.46, 0.6393, 0.097, 0.1843]
+            },
+            {
+              "item": "net",
+              "box": [0.6, 0.7113, 0.177, 0.219]
+            },
+            {
+              "item": "rope",
+              "box": [0.862, 0.6747, 0.095, 0.189]
+            },
+            {
+              "item": "reed",
+              "box": [0.485, 0.8633, 0.082, 0.107]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L05.memory.01",
+              "item": "tackle",
+              "box": [0.61, 0.36, 0.227, 0.2503],
+              "kind": "state",
+              "label": "Tackle tray",
+              "a": "Tray pulled out to show dividers",
+              "b": "Tray pushed in"
+            },
+            {
+              "id": "L05.memory.02",
+              "item": "reel",
+              "box": [0.315, 0.386, 0.132, 0.1577],
+              "kind": "count",
+              "label": "Spool holes",
+              "a": "Three broad spoke holes",
+              "b": "Four broad spoke holes"
+            },
+            {
+              "id": "L05.memory.03",
+              "item": "tag",
+              "box": [0.88, 0.3913, 0.087, 0.179],
+              "kind": "presence",
+              "label": "Ticket",
+              "a": null,
+              "b": "Blank vermilion ticket"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "L06",
+      "name": "Reed Bay",
+      "background": "lake06",
+      "mapPoint": [0.26, 0.45833],
+      "postcard": {
+        "id": "P06",
+        "caption": "The reeds have frozen into little groups. Where the wind can reach them, they still rattle."
+      },
+      "tasks": [
+        {
+          "id": "L06.day",
+          "mode": "day",
+          "modeName": "Day",
+          "title": "Frozen Reeds",
+          "difficulty": "Medium",
+          "requires": null,
+          "light": "pale ochre",
+          "common": [
+            {
+              "item": "rod",
+              "box": [0.06, 0.3567, 0.217, 0.2803]
+            },
+            {
+              "item": "post",
+              "box": [0.555, 0.3467, 0.102, 0.157]
+            },
+            {
+              "item": "mitten",
+              "box": [0.88, 0.7593, 0.087, 0.1843]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L06.day.01",
+              "item": "reed",
+              "box": [0.75, 0.3647, 0.187, 0.1923],
+              "kind": "presence",
+              "label": "Tall reed",
+              "a": "One tall brown reed",
+              "b": null
+            },
+            {
+              "id": "L06.day.02",
+              "item": "stool",
+              "box": [0.402, 0.648, 0.285, 0.2957],
+              "kind": "pattern",
+              "label": "Seat fabric",
+              "a": "Crimson cloth with piping",
+              "b": "Blue cloth with crossed seams"
+            },
+            {
+              "id": "L06.day.03",
+              "item": "lid",
+              "box": [0.755, 0.61, 0.092, 0.1603],
+              "kind": "presence",
+              "label": "Pail cover",
+              "a": "Flat metal cover",
+              "b": null
+            },
+            {
+              "id": "L06.day.04",
+              "item": "shell",
+              "box": [0.18, 0.7467, 0.137, 0.1837],
+              "kind": "shape",
+              "label": "Freshwater shell",
+              "a": "Shell with twin lobes",
+              "b": "Smooth oval shell"
+            },
+            {
+              "id": "L06.day.05",
+              "item": "float",
+              "box": [0.355, 0.386, 0.102, 0.1977],
+              "kind": "orientation",
+              "label": "Fishing float",
+              "a": "Heavy end points down",
+              "b": "Heavy end points up"
+            },
+            {
+              "id": "L06.day.06",
+              "item": "twig",
+              "box": [0.06, 0.778, 0.087, 0.1257],
+              "kind": "count",
+              "label": "Cut stems",
+              "a": "Two split stems in the snow",
+              "b": "Three split stems in the snow"
+            }
+          ]
+        },
+        {
+          "id": "L06.night",
+          "mode": "night",
+          "modeName": "Night",
+          "title": "Blue Bucket",
+          "difficulty": "Medium",
+          "requires": "L06.day",
+          "light": "violet dusk",
+          "common": [
+            {
+              "item": "lantern",
+              "box": [0.855, 0.288, 0.102, 0.189]
+            },
+            {
+              "item": "mug",
+              "box": [0.61, 0.29, 0.157, 0.187]
+            },
+            {
+              "item": "stone",
+              "box": [0.065, 0.7867, 0.122, 0.117]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L06.night.01",
+              "item": "bucket",
+              "box": [0.29, 0.4127, 0.227, 0.2777],
+              "kind": "shape",
+              "label": "Blue bucket",
+              "a": "Grip with squared ends",
+              "b": "Grip with round knobs",
+              "overlayItems": [
+                "handle"
+              ]
+            },
+            {
+              "id": "L06.night.02",
+              "item": "crate",
+              "box": [0.68, 0.538, 0.227, 0.299],
+              "kind": "state",
+              "label": "Crate lid",
+              "a": "Lid propped upright",
+              "b": "Lid lying flat"
+            },
+            {
+              "id": "L06.night.03",
+              "item": "spoon",
+              "box": [0.562, 0.568, 0.075, 0.2023],
+              "kind": "presence",
+              "label": "Ladle",
+              "a": "One silver spoon",
+              "b": null
+            },
+            {
+              "id": "L06.night.04",
+              "item": "pouch",
+              "box": [0.495, 0.8233, 0.142, 0.1203],
+              "kind": "pattern",
+              "label": "Felt wallet",
+              "a": "White snowflake motif",
+              "b": "Embroidered spruce motif"
+            },
+            {
+              "id": "L06.night.05",
+              "item": "float",
+              "box": [0.23, 0.7733, 0.157, 0.1837],
+              "kind": "shape",
+              "label": "Bobber tip",
+              "a": "Round tip",
+              "b": "Triangular tip"
+            },
+            {
+              "id": "L06.night.06",
+              "item": "mitten",
+              "box": [0.075, 0.466, 0.122, 0.2377],
+              "kind": "count",
+              "label": "Cuff bands",
+              "a": "Three light bands",
+              "b": "Two light bands"
+            }
+          ]
+        },
+        {
+          "id": "L06.lantern",
+          "mode": "lantern",
+          "modeName": "Lantern Hunt",
+          "title": "Whispering Bank",
+          "difficulty": "Medium",
+          "requires": "L06.night",
+          "light": "fog blue",
+          "common": [
+            {
+              "item": "bucket",
+              "box": [0.362, 0.4713, 0.295, 0.3123]
+            },
+            {
+              "item": "reed",
+              "box": [0.755, 0.6213, 0.182, 0.2823]
+            },
+            {
+              "item": "flask",
+              "box": [0.8, 0.3433, 0.127, 0.187]
+            },
+            {
+              "item": "footprint",
+              "box": [0.625, 0.3333, 0.132, 0.0903]
+            },
+            {
+              "item": "stool",
+              "box": [0.18, 0.706, 0.107, 0.211]
+            },
+            {
+              "item": "rope",
+              "box": [0.4, 0.8313, 0.187, 0.1257]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L06.lantern.01",
+              "item": "feather",
+              "box": [0.312, 0.288, 0.145, 0.1357],
+              "kind": "orientation",
+              "label": "Feather tip",
+              "a": "Tip points to the right",
+              "b": "Tip points to the left"
+            },
+            {
+              "id": "L06.lantern.02",
+              "item": "driftwood",
+              "box": [0.095, 0.37, 0.132, 0.2403],
+              "kind": "presence",
+              "label": "Curved root",
+              "a": "Pale hooked root",
+              "b": null
+            },
+            {
+              "id": "L06.lantern.03",
+              "item": "leaf",
+              "box": [0.04, 0.7467, 0.097, 0.1303],
+              "kind": "count",
+              "label": "Frozen leaves",
+              "a": "Two amber leaves",
+              "b": "A single amber leaf"
+            }
+          ]
+        },
+        {
+          "id": "L06.memory",
+          "mode": "memory",
+          "modeName": "Frozen Memory",
+          "title": "Reed Basket",
+          "difficulty": "Medium",
+          "requires": "L06.night",
+          "light": "sunlit haze",
+          "common": [
+            {
+              "item": "icehole",
+              "box": [0.1, 0.6527, 0.297, 0.2777]
+            },
+            {
+              "item": "reed",
+              "box": [0.512, 0.3513, 0.115, 0.1923]
+            },
+            {
+              "item": "net",
+              "box": [0.175, 0.288, 0.122, 0.2423]
+            },
+            {
+              "item": "boot",
+              "box": [0.47, 0.5967, 0.147, 0.1603]
+            },
+            {
+              "item": "tag",
+              "box": [0.865, 0.7867, 0.092, 0.117]
+            },
+            {
+              "item": "stone",
+              "box": [0.46, 0.826, 0.117, 0.131]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L06.memory.01",
+              "item": "bag",
+              "box": [0.69, 0.378, 0.247, 0.2723],
+              "kind": "state",
+              "label": "Canvas bag",
+              "a": "Rolled open to reveal lining",
+              "b": "Rolled shut with a strap"
+            },
+            {
+              "id": "L06.memory.02",
+              "item": "scoop",
+              "box": [0.672, 0.7013, 0.105, 0.2023],
+              "kind": "shape",
+              "label": "Ice scoop",
+              "a": "Fan-shaped bowl",
+              "b": "Square bowl"
+            },
+            {
+              "id": "L06.memory.03",
+              "item": "pennant",
+              "box": [0.065, 0.41, 0.072, 0.1603],
+              "kind": "orientation",
+              "label": "Marker ribbon",
+              "a": "Forked tail points up",
+              "b": "Tail points down"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "L07",
+      "name": "Frosted Cabin",
+      "background": "lake07",
+      "mapPoint": [0.17, 0.54167],
+      "postcard": {
+        "id": "P07",
+        "caption": "Frost has covered every pane except the one above the stove."
+      },
+      "tasks": [
+        {
+          "id": "L07.day",
+          "mode": "day",
+          "modeName": "Day",
+          "title": "Frosted Cabin",
+          "difficulty": "Medium",
+          "requires": null,
+          "light": "window light",
+          "common": [
+            {
+              "item": "log",
+              "box": [0.06, 0.6393, 0.217, 0.2643]
+            },
+            {
+              "item": "rod",
+              "box": [0.562, 0.298, 0.145, 0.1257]
+            },
+            {
+              "item": "hat",
+              "box": [0.445, 0.8213, 0.152, 0.1357]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L07.day.01",
+              "item": "lantern",
+              "box": [0.35, 0.4633, 0.307, 0.3203],
+              "kind": "pattern",
+              "label": "Lamp panes",
+              "a": "Frosted star across the glass",
+              "b": "Two wide diagonal frost streaks"
+            },
+            {
+              "id": "L07.day.02",
+              "item": "shovel",
+              "box": [0.265, 0.3333, 0.132, 0.0903],
+              "kind": "presence",
+              "label": "Snow shovel",
+              "a": null,
+              "b": "Short orange shovel"
+            },
+            {
+              "id": "L07.day.03",
+              "item": "footprint",
+              "box": [0.09, 0.3593, 0.117, 0.171],
+              "kind": "count",
+              "label": "Snow prints",
+              "a": "Three steps in a line",
+              "b": "Two steps in a line"
+            },
+            {
+              "id": "L07.day.04",
+              "item": "box",
+              "box": [0.77, 0.378, 0.167, 0.2323],
+              "kind": "shape",
+              "label": "Wood box",
+              "a": "Arched top",
+              "b": "Flat lid"
+            },
+            {
+              "id": "L07.day.05",
+              "item": "handle",
+              "box": [0.732, 0.688, 0.105, 0.229],
+              "kind": "position",
+              "label": "Door pull",
+              "a": "Arched pull near the top of a wooden plate",
+              "b": "Arched pull near the bottom of the same plate"
+            },
+            {
+              "id": "L07.day.06",
+              "item": "sprig",
+              "box": [0.895, 0.7167, 0.072, 0.1603],
+              "kind": "orientation",
+              "label": "Fir twig",
+              "a": "Needles sweep left",
+              "b": "Needles sweep right"
+            }
+          ]
+        },
+        {
+          "id": "L07.night",
+          "mode": "night",
+          "modeName": "Night",
+          "title": "Round Lunchbox",
+          "difficulty": "Medium",
+          "requires": "L07.day",
+          "light": "hearth glow",
+          "common": [
+            {
+              "item": "lantern",
+              "box": [0.06, 0.3733, 0.117, 0.197]
+            },
+            {
+              "item": "boot",
+              "box": [0.84, 0.7593, 0.117, 0.131]
+            },
+            {
+              "item": "reed",
+              "box": [0.082, 0.6447, 0.045, 0.139]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L07.night.01",
+              "item": "lunchbox",
+              "box": [0.535, 0.3013, 0.252, 0.269],
+              "kind": "pattern",
+              "label": "Lunchbox lid",
+              "a": "Red lid with a gold dot",
+              "b": "Yellow lid with a red bar"
+            },
+            {
+              "id": "L07.night.02",
+              "item": "spoon",
+              "box": [0.49, 0.6633, 0.107, 0.187],
+              "kind": "presence",
+              "label": "Soup spoon",
+              "a": "Wide wooden spoon",
+              "b": null
+            },
+            {
+              "id": "L07.night.03",
+              "item": "thermos",
+              "box": [0.285, 0.4267, 0.142, 0.197],
+              "kind": "state",
+              "label": "Flask strap",
+              "a": "Strap fastened across the body",
+              "b": "Strap loose at one side"
+            },
+            {
+              "id": "L07.night.04",
+              "item": "kettle",
+              "box": [0.16, 0.7193, 0.297, 0.2243],
+              "kind": "orientation",
+              "label": "Tea kettle",
+              "a": "Handle raised",
+              "b": "Handle folded behind the lid"
+            },
+            {
+              "id": "L07.night.05",
+              "item": "mug",
+              "box": [0.66, 0.698, 0.157, 0.259],
+              "kind": "shape",
+              "label": "Mug base",
+              "a": "Wide flared base",
+              "b": "Narrow straight base"
+            },
+            {
+              "id": "L07.night.06",
+              "item": "towel",
+              "box": [0.862, 0.488, 0.105, 0.1757],
+              "kind": "count",
+              "label": "Tea towel",
+              "a": "Three dark edge stripes",
+              "b": "Two dark edge stripes"
+            }
+          ]
+        },
+        {
+          "id": "L07.lantern",
+          "mode": "lantern",
+          "modeName": "Lantern Hunt",
+          "title": "Chimney Glow",
+          "difficulty": "Medium",
+          "requires": "L07.night",
+          "light": "coal embers",
+          "common": [
+            {
+              "item": "stump",
+              "box": [0.085, 0.37, 0.222, 0.2803]
+            },
+            {
+              "item": "bag",
+              "box": [0.62, 0.6667, 0.277, 0.2637]
+            },
+            {
+              "item": "shovel",
+              "box": [0.37, 0.3593, 0.137, 0.1843]
+            },
+            {
+              "item": "lantern",
+              "box": [0.402, 0.6047, 0.135, 0.1523]
+            },
+            {
+              "item": "footprint",
+              "box": [0.075, 0.7547, 0.082, 0.149]
+            },
+            {
+              "item": "log",
+              "box": [0.87, 0.41, 0.097, 0.1603]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L07.lantern.01",
+              "item": "peg",
+              "box": [0.725, 0.32, 0.132, 0.2103],
+              "kind": "shape",
+              "label": "Wood peg",
+              "a": "Square head",
+              "b": "Rounded head"
+            },
+            {
+              "id": "L07.lantern.02",
+              "item": "glove",
+              "box": [0.24, 0.7193, 0.107, 0.1843],
+              "kind": "pattern",
+              "label": "Hearth glove",
+              "a": "Crisscross quilt",
+              "b": "Parallel quilt lines"
+            },
+            {
+              "id": "L07.lantern.03",
+              "item": "cone",
+              "box": [0.42, 0.818, 0.137, 0.139],
+              "kind": "presence",
+              "label": "Charred cone",
+              "a": null,
+              "b": "One dark pine cone"
+            }
+          ]
+        },
+        {
+          "id": "L07.memory",
+          "mode": "memory",
+          "modeName": "Frozen Memory",
+          "title": "Window Seat",
+          "difficulty": "Medium",
+          "requires": "L07.night",
+          "light": "peach afternoon",
+          "common": [
+            {
+              "item": "stool",
+              "box": [0.17, 0.328, 0.227, 0.2823]
+            },
+            {
+              "item": "flask",
+              "box": [0.785, 0.3167, 0.132, 0.2137]
+            },
+            {
+              "item": "cushion",
+              "box": [0.57, 0.4, 0.137, 0.1437]
+            },
+            {
+              "item": "log",
+              "box": [0.44, 0.6393, 0.117, 0.1843]
+            },
+            {
+              "item": "mug",
+              "box": [0.052, 0.3913, 0.085, 0.179]
+            },
+            {
+              "item": "leaf",
+              "box": [0.465, 0.8613, 0.082, 0.109]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L07.memory.01",
+              "item": "blanket",
+              "box": [0.62, 0.5967, 0.307, 0.3203],
+              "kind": "position",
+              "label": "Folded scarf",
+              "a": "Wool scarf across the upper edge of the blanket",
+              "b": "Scarf across the lower edge",
+              "overlayItems": [
+                "scarf"
+              ]
+            },
+            {
+              "id": "L07.memory.02",
+              "item": "patch",
+              "box": [0.245, 0.7333, 0.152, 0.197],
+              "kind": "pattern",
+              "label": "Cloth emblem",
+              "a": "Twin peak stitch",
+              "b": "Pine tree stitch"
+            },
+            {
+              "id": "L07.memory.03",
+              "item": "buckle",
+              "box": [0.06, 0.6927, 0.097, 0.171],
+              "kind": "orientation",
+              "label": "Buckle pin",
+              "a": "Prong points right",
+              "b": "Prong points left"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "L08",
+      "name": "Birch Edge",
+      "background": "lake08",
+      "mapPoint": [0.4, 0.625],
+      "postcard": {
+        "id": "P08",
+        "caption": "A line of white trunks crosses a second line of shadows. The snow between them turns violet."
+      },
+      "tasks": [
+        {
+          "id": "L08.day",
+          "mode": "day",
+          "modeName": "Day",
+          "title": "Birch Edge",
+          "difficulty": "Hard",
+          "requires": null,
+          "light": "striped shadows",
+          "common": [
+            {
+              "item": "crate",
+              "box": [0.11, 0.6347, 0.287, 0.2957]
+            },
+            {
+              "item": "lantern",
+              "box": [0.165, 0.29, 0.132, 0.2403]
+            },
+            {
+              "item": "boot",
+              "box": [0.46, 0.84, 0.117, 0.117]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L08.day.01",
+              "item": "twig",
+              "box": [0.49, 0.3593, 0.137, 0.1843],
+              "kind": "presence",
+              "label": "Birch twig",
+              "a": "One white branch with black knots",
+              "b": null
+            },
+            {
+              "id": "L08.day.02",
+              "item": "stool",
+              "box": [0.712, 0.378, 0.225, 0.2723],
+              "kind": "pattern",
+              "label": "Seat cover",
+              "a": "Yellow cloth with a wide blue hem",
+              "b": "Green cloth with a white X"
+            },
+            {
+              "id": "L08.day.03",
+              "item": "box",
+              "box": [0.495, 0.5947, 0.122, 0.1623],
+              "kind": "state",
+              "label": "Bait box",
+              "a": "Lid open to a felt lining",
+              "b": "Lid closed"
+            },
+            {
+              "id": "L08.day.04",
+              "item": "flag",
+              "box": [0.66, 0.7033, 0.117, 0.2003],
+              "kind": "count",
+              "label": "Survey flag",
+              "a": "Two broad cutouts along the edge",
+              "b": "Single cutout"
+            },
+            {
+              "id": "L08.day.05",
+              "item": "feather",
+              "box": [0.865, 0.7867, 0.092, 0.117],
+              "kind": "orientation",
+              "label": "Grouse feather",
+              "a": "Stem to the left",
+              "b": "Stem to the right"
+            },
+            {
+              "id": "L08.day.06",
+              "item": "stone",
+              "box": [0.05, 0.426, 0.087, 0.1443],
+              "kind": "shape",
+              "label": "River pebble",
+              "a": "Heart-shaped stone",
+              "b": "Long oval stone"
+            }
+          ]
+        },
+        {
+          "id": "L08.night",
+          "mode": "night",
+          "modeName": "Night",
+          "title": "Folded Blanket",
+          "difficulty": "Hard",
+          "requires": "L08.day",
+          "light": "moonlit birches",
+          "common": [
+            {
+              "item": "crate",
+              "box": [0.125, 0.538, 0.192, 0.299]
+            },
+            {
+              "item": "boot",
+              "box": [0.05, 0.288, 0.127, 0.189]
+            },
+            {
+              "item": "boot",
+              "box": [0.255, 0.29, 0.142, 0.187]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L08.night.01",
+              "item": "blanket",
+              "box": [0.5, 0.4267, 0.227, 0.2637],
+              "kind": "count",
+              "label": "Wool blanket",
+              "a": "Three broad trim stripes",
+              "b": "Two broad trim stripes"
+            },
+            {
+              "id": "L08.night.02",
+              "item": "mug",
+              "box": [0.8, 0.466, 0.147, 0.2377],
+              "kind": "pattern",
+              "label": "Camping cup",
+              "a": "Orange body with horizontal bands",
+              "b": "Blue body with polka dots"
+            },
+            {
+              "id": "L08.night.03",
+              "item": "mitten",
+              "box": [0.382, 0.578, 0.075, 0.1923],
+              "kind": "presence",
+              "label": "Lost mitten",
+              "a": "Fur-lined mitten",
+              "b": null
+            },
+            {
+              "id": "L08.night.04",
+              "item": "pack",
+              "box": [0.645, 0.7413, 0.132, 0.2157],
+              "kind": "state",
+              "label": "Hiking pack",
+              "a": "Drawstring neck open",
+              "b": "Drawstring tied in a bow"
+            },
+            {
+              "id": "L08.night.05",
+              "item": "scarf",
+              "box": [0.37, 0.8233, 0.167, 0.1203],
+              "kind": "orientation",
+              "label": "Scarf knot",
+              "a": "Knot on the right end",
+              "b": "Knot on the left end"
+            },
+            {
+              "id": "L08.night.06",
+              "item": "flask",
+              "box": [0.835, 0.7867, 0.122, 0.117],
+              "kind": "shape",
+              "label": "Bottle shoulder",
+              "a": "Angled shoulder",
+              "b": "Rounded shoulder"
+            }
+          ]
+        },
+        {
+          "id": "L08.lantern",
+          "mode": "lantern",
+          "modeName": "Lantern Hunt",
+          "title": "Marks in the Bark",
+          "difficulty": "Hard",
+          "requires": "L08.night",
+          "light": "indigo night",
+          "common": [
+            {
+              "item": "log",
+              "box": [0.562, 0.7193, 0.295, 0.2243]
+            },
+            {
+              "item": "shovel",
+              "box": [0.605, 0.4047, 0.132, 0.219]
+            },
+            {
+              "item": "rope",
+              "box": [0.41, 0.6613, 0.107, 0.189]
+            },
+            {
+              "item": "lantern",
+              "box": [0.205, 0.69, 0.132, 0.267]
+            },
+            {
+              "item": "boot",
+              "box": [0.05, 0.52, 0.107, 0.1437]
+            },
+            {
+              "item": "twig",
+              "box": [0.87, 0.6527, 0.067, 0.131]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L08.lantern.01",
+              "item": "stump",
+              "box": [0.232, 0.3113, 0.265, 0.259],
+              "kind": "pattern",
+              "label": "End grain",
+              "a": "Charcoal X on the cut surface",
+              "b": "A broad charcoal circle"
+            },
+            {
+              "id": "L08.lantern.02",
+              "item": "post",
+              "box": [0.855, 0.3413, 0.102, 0.229],
+              "kind": "count",
+              "label": "Fence notches",
+              "a": "Two saw cuts on the right edge",
+              "b": "One deep cut on that edge"
+            },
+            {
+              "id": "L08.lantern.03",
+              "item": "leaf",
+              "box": [0.05, 0.7433, 0.107, 0.147],
+              "kind": "presence",
+              "label": "Birch leaf",
+              "a": "One yellow birch leaf",
+              "b": null
+            }
+          ]
+        },
+        {
+          "id": "L08.memory",
+          "mode": "memory",
+          "modeName": "Frozen Memory",
+          "title": "Small Things Left Behind",
+          "difficulty": "Hard",
+          "requires": "L08.night",
+          "light": "late snow",
+          "common": [
+            {
+              "item": "pack",
+              "box": [0.72, 0.3867, 0.227, 0.2503]
+            },
+            {
+              "item": "hat",
+              "box": [0.562, 0.386, 0.105, 0.1977]
+            },
+            {
+              "item": "thermos",
+              "box": [0.375, 0.3247, 0.092, 0.179]
+            },
+            {
+              "item": "footprint",
+              "box": [0.07, 0.3547, 0.177, 0.2023]
+            },
+            {
+              "item": "pouch",
+              "box": [0.055, 0.7433, 0.082, 0.2003]
+            },
+            {
+              "item": "glove",
+              "box": [0.7, 0.7467, 0.127, 0.1837]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L08.memory.01",
+              "item": "driftwood",
+              "box": [0.31, 0.666, 0.307, 0.2777],
+              "kind": "orientation",
+              "label": "Peeled branch",
+              "a": "Thick end at left",
+              "b": "Thick end at right"
+            },
+            {
+              "id": "L08.memory.02",
+              "item": "tackle",
+              "box": [0.172, 0.618, 0.105, 0.1523],
+              "kind": "state",
+              "label": "Small tackle case",
+              "a": "Central latch undone and angled out",
+              "b": "Latch sitting flush"
+            },
+            {
+              "id": "L08.memory.03",
+              "item": "ring",
+              "box": [0.885, 0.768, 0.072, 0.1357],
+              "kind": "shape",
+              "label": "Key ring",
+              "a": "D-shaped ring",
+              "b": "Perfect circle"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "L09",
+      "name": "Windbreak Point",
+      "background": "lake09",
+      "mapPoint": [0.73, 0.70833],
+      "postcard": {
+        "id": "P09",
+        "caption": "The cloth holds a pocket of quiet. One step beyond the orange edge, the whole lake whistles."
+      },
+      "tasks": [
+        {
+          "id": "L09.day",
+          "mode": "day",
+          "modeName": "Day",
+          "title": "Orange Shelter",
+          "difficulty": "Medium",
+          "requires": null,
+          "light": "windy noon",
+          "common": [
+            {
+              "item": "crate",
+              "box": [0.6, 0.36, 0.237, 0.2503]
+            },
+            {
+              "item": "shovel",
+              "box": [0.312, 0.386, 0.135, 0.1577]
+            },
+            {
+              "item": "reed",
+              "box": [0.895, 0.3913, 0.072, 0.179]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L09.day.01",
+              "item": "pack",
+              "box": [0.08, 0.5947, 0.307, 0.3223],
+              "kind": "shape",
+              "label": "Canvas hood",
+              "a": "Round viewing port in the hood",
+              "b": "Square viewing port"
+            },
+            {
+              "id": "L09.day.02",
+              "item": "strap",
+              "box": [0.105, 0.3167, 0.132, 0.2137],
+              "kind": "presence",
+              "label": "Loose ribbon",
+              "a": "A teal ribbon in the snow",
+              "b": null
+            },
+            {
+              "id": "L09.day.03",
+              "item": "box",
+              "box": [0.46, 0.6533, 0.097, 0.1703],
+              "kind": "pattern",
+              "label": "Supply box",
+              "a": "Yellow paint with dark corners",
+              "b": "Blue paint with pale side bands"
+            },
+            {
+              "id": "L09.day.04",
+              "item": "cushion",
+              "box": [0.6, 0.7193, 0.177, 0.211],
+              "kind": "orientation",
+              "label": "Seat pad",
+              "a": "Tied end on the right",
+              "b": "Tied end on the left"
+            },
+            {
+              "id": "L09.day.05",
+              "item": "peg",
+              "box": [0.862, 0.6847, 0.095, 0.179],
+              "kind": "count",
+              "label": "Tent pins",
+              "a": "Two parallel ground pins",
+              "b": "Three parallel ground pins"
+            },
+            {
+              "id": "L09.day.06",
+              "item": "hook",
+              "box": [0.485, 0.8613, 0.082, 0.109],
+              "kind": "shape",
+              "label": "Anchor hook",
+              "a": "Simple hook with one curve",
+              "b": "Double-ended hook"
+            }
+          ]
+        },
+        {
+          "id": "L09.night",
+          "mode": "night",
+          "modeName": "Night",
+          "title": "Little Windbreak",
+          "difficulty": "Hard",
+          "requires": "L09.day",
+          "light": "copper dusk",
+          "common": [
+            {
+              "item": "boot",
+              "box": [0.74, 0.6233, 0.197, 0.2803]
+            },
+            {
+              "item": "rope",
+              "box": [0.6, 0.3333, 0.157, 0.0903]
+            },
+            {
+              "item": "lantern",
+              "box": [0.082, 0.386, 0.145, 0.2243]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L09.night.01",
+              "item": "blanket",
+              "box": [0.375, 0.4713, 0.282, 0.3123],
+              "kind": "pattern",
+              "label": "Folded windbreak",
+              "a": "Circular repair patch",
+              "b": "A broad cross of repair tape"
+            },
+            {
+              "id": "L09.night.02",
+              "item": "pennant",
+              "box": [0.8, 0.3413, 0.127, 0.189],
+              "kind": "shape",
+              "label": "Guide pennant",
+              "a": "Triangular pennant with an intact tip",
+              "b": "Pennant with a swallowtail cut into its tip"
+            },
+            {
+              "id": "L09.night.03",
+              "item": "thermos",
+              "box": [0.315, 0.29, 0.142, 0.1337],
+              "kind": "pattern",
+              "label": "Travel flask",
+              "a": "Blue body with two silver bars",
+              "b": "Green body with a silver disc"
+            },
+            {
+              "id": "L09.night.04",
+              "item": "mitten",
+              "box": [0.18, 0.72, 0.107, 0.197],
+              "kind": "position",
+              "label": "Warming pad",
+              "a": "Pad stitched high on the mitten",
+              "b": "Pad stitched low across the cuff"
+            },
+            {
+              "id": "L09.night.05",
+              "item": "carabiner",
+              "box": [0.4, 0.8393, 0.187, 0.1177],
+              "kind": "count",
+              "label": "Clips",
+              "a": "Pair of brass clips",
+              "b": "Single brass clip"
+            },
+            {
+              "id": "L09.night.06",
+              "item": "leaf",
+              "box": [0.052, 0.7247, 0.085, 0.1523],
+              "kind": "presence",
+              "label": "Dry leaf",
+              "a": null,
+              "b": "A red leaf"
+            }
+          ]
+        },
+        {
+          "id": "L09.lantern",
+          "mode": "lantern",
+          "modeName": "Lantern Hunt",
+          "title": "In the Lee",
+          "difficulty": "Hard",
+          "requires": "L09.night",
+          "light": "indigo night",
+          "common": [
+            {
+              "item": "stool",
+              "box": [0.295, 0.3947, 0.222, 0.2957]
+            },
+            {
+              "item": "bag",
+              "box": [0.7, 0.53, 0.207, 0.307]
+            },
+            {
+              "item": "hat",
+              "box": [0.82, 0.32, 0.137, 0.157]
+            },
+            {
+              "item": "glove",
+              "box": [0.622, 0.306, 0.145, 0.171]
+            },
+            {
+              "item": "driftwood",
+              "box": [0.495, 0.8313, 0.142, 0.1123]
+            },
+            {
+              "item": "peg",
+              "box": [0.05, 0.7547, 0.137, 0.149]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L09.lantern.01",
+              "item": "tag",
+              "box": [0.565, 0.57, 0.072, 0.2003],
+              "kind": "orientation",
+              "label": "Wind tag",
+              "a": "Pointed end faces up",
+              "b": "Pointed end faces down"
+            },
+            {
+              "id": "L09.lantern.02",
+              "item": "post",
+              "box": [0.24, 0.7733, 0.147, 0.1837],
+              "kind": "state",
+              "label": "Guy post",
+              "a": "Rope loop resting on a crosspin",
+              "b": "Loop slipped down to the base",
+              "overlayItems": [
+                "rope"
+              ]
+            },
+            {
+              "id": "L09.lantern.03",
+              "item": "buckle",
+              "box": [0.05, 0.466, 0.147, 0.2377],
+              "kind": "count",
+              "label": "Adjustment slots",
+              "a": "Three large openings",
+              "b": "Two large openings"
+            }
+          ]
+        },
+        {
+          "id": "L09.memory",
+          "mode": "memory",
+          "modeName": "Frozen Memory",
+          "title": "A Turn of Wind",
+          "difficulty": "Hard",
+          "requires": "L09.night",
+          "light": "hazy noon",
+          "common": [
+            {
+              "item": "crate",
+              "box": [0.51, 0.3113, 0.277, 0.259]
+            },
+            {
+              "item": "net",
+              "box": [0.165, 0.7013, 0.292, 0.2423]
+            },
+            {
+              "item": "stump",
+              "box": [0.06, 0.3433, 0.117, 0.227]
+            },
+            {
+              "item": "glove",
+              "box": [0.48, 0.6933, 0.117, 0.157]
+            },
+            {
+              "item": "stone",
+              "box": [0.862, 0.7593, 0.095, 0.131]
+            },
+            {
+              "item": "twig",
+              "box": [0.095, 0.6447, 0.032, 0.139]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L09.memory.01",
+              "item": "flag",
+              "box": [0.27, 0.3947, 0.157, 0.229],
+              "kind": "orientation",
+              "label": "Cloth flag",
+              "a": "Flag trails to the left",
+              "b": "Flag trails to the right"
+            },
+            {
+              "id": "L09.memory.02",
+              "item": "bag",
+              "box": [0.685, 0.69, 0.132, 0.267],
+              "kind": "shape",
+              "label": "Tool bag",
+              "a": "Twin round handles",
+              "b": "One rigid rectangular handle"
+            },
+            {
+              "id": "L09.memory.03",
+              "item": "patch",
+              "box": [0.86, 0.52, 0.107, 0.1437],
+              "kind": "presence",
+              "label": "Canvas scrap",
+              "a": "Dark diamond of sailcloth",
+              "b": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "L10",
+      "name": "Lantern Narrows",
+      "background": "lake10",
+      "mapPoint": [0.8, 0.79167],
+      "postcard": {
+        "id": "P10",
+        "caption": "The lighthouse beam passes over the narrows and catches the brass rim of the kettle."
+      },
+      "tasks": [
+        {
+          "id": "L10.day",
+          "mode": "day",
+          "modeName": "Day",
+          "title": "Lantern Break",
+          "difficulty": "Medium",
+          "requires": null,
+          "light": "low morning sun",
+          "common": [
+            {
+              "item": "stool",
+              "box": [0.73, 0.3647, 0.217, 0.2723]
+            },
+            {
+              "item": "kettle",
+              "box": [0.365, 0.3147, 0.102, 0.189]
+            },
+            {
+              "item": "boot",
+              "box": [0.05, 0.7433, 0.087, 0.2003]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L10.day.01",
+              "item": "lantern",
+              "box": [0.31, 0.68, 0.307, 0.2637],
+              "kind": "shape",
+              "label": "Lamp handle",
+              "a": "Rounded wire loop",
+              "b": "Angular trapezoid loop"
+            },
+            {
+              "id": "L10.day.02",
+              "item": "seat",
+              "box": [0.562, 0.386, 0.105, 0.1977],
+              "kind": "pattern",
+              "label": "Canvas seat",
+              "a": "Pale star on a red field",
+              "b": "Pale chevron on a blue field"
+            },
+            {
+              "id": "L10.day.03",
+              "item": "mug",
+              "box": [0.095, 0.3647, 0.152, 0.1923],
+              "kind": "state",
+              "label": "Breakfast mug",
+              "a": "Cup on a brass saucer",
+              "b": "Cup on bare snow",
+              "overlayItems": [
+                "lid"
+              ]
+            },
+            {
+              "id": "L10.day.04",
+              "item": "hat",
+              "box": [0.16, 0.608, 0.117, 0.1623],
+              "kind": "state",
+              "label": "Pompom",
+              "a": "Thick pompom on the hat",
+              "b": "Smooth knitted crown"
+            },
+            {
+              "id": "L10.day.05",
+              "item": "crate",
+              "box": [0.705, 0.7167, 0.122, 0.2137],
+              "kind": "count",
+              "label": "Crate boards",
+              "a": "Three wide reinforcing slats",
+              "b": "Two wide slats"
+            },
+            {
+              "id": "L10.day.06",
+              "item": "twig",
+              "box": [0.87, 0.8, 0.087, 0.1037],
+              "kind": "presence",
+              "label": "Willow twig",
+              "a": null,
+              "b": "Short willow twig"
+            }
+          ]
+        },
+        {
+          "id": "L10.night",
+          "mode": "night",
+          "modeName": "Night",
+          "title": "Yellow Scarf",
+          "difficulty": "Hard",
+          "requires": "L10.day",
+          "light": "lighthouse glow",
+          "common": [
+            {
+              "item": "icehole",
+              "box": [0.635, 0.6527, 0.262, 0.2777]
+            },
+            {
+              "item": "post",
+              "box": [0.71, 0.298, 0.147, 0.2323]
+            },
+            {
+              "item": "lantern",
+              "box": [0.065, 0.7547, 0.092, 0.149]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L10.night.01",
+              "item": "scarf",
+              "box": [0.08, 0.37, 0.227, 0.2803],
+              "kind": "count",
+              "label": "Woven bands",
+              "a": "Three dark woven stripes",
+              "b": "Two dark woven stripes"
+            },
+            {
+              "id": "L10.night.02",
+              "item": "scoop",
+              "box": [0.37, 0.3733, 0.137, 0.1703],
+              "kind": "shape",
+              "label": "Scoop grip",
+              "a": "Red ball grip",
+              "b": "Blue T-shaped grip"
+            },
+            {
+              "id": "L10.night.03",
+              "item": "lid",
+              "box": [0.402, 0.6127, 0.135, 0.1443],
+              "kind": "presence",
+              "label": "Thermos cap",
+              "a": "Brass cup-shaped cap",
+              "b": null
+            },
+            {
+              "id": "L10.night.04",
+              "item": "bucket",
+              "box": [0.255, 0.7113, 0.092, 0.1923],
+              "kind": "orientation",
+              "label": "Pouring lip",
+              "a": "Small spout on the left rim",
+              "b": "Small spout on the right rim"
+            },
+            {
+              "id": "L10.night.05",
+              "item": "float",
+              "box": [0.87, 0.408, 0.097, 0.1623],
+              "kind": "pattern",
+              "label": "Night float",
+              "a": "Light horizontal stripe",
+              "b": "Light dots around the body"
+            },
+            {
+              "id": "L10.night.06",
+              "item": "flask",
+              "box": [0.445, 0.81, 0.112, 0.147],
+              "kind": "state",
+              "label": "Pocket flask",
+              "a": "Hinged cover raised",
+              "b": "Hinged cover sealed"
+            }
+          ]
+        },
+        {
+          "id": "L10.lantern",
+          "mode": "lantern",
+          "modeName": "Lantern Hunt",
+          "title": "The Keeper’s Kit",
+          "difficulty": "Hard",
+          "requires": "L10.night",
+          "light": "cold harbour night",
+          "common": [
+            {
+              "item": "pack",
+              "box": [0.632, 0.6267, 0.295, 0.2903]
+            },
+            {
+              "item": "lantern",
+              "box": [0.195, 0.346, 0.202, 0.2643]
+            },
+            {
+              "item": "bag",
+              "box": [0.77, 0.3247, 0.147, 0.2057]
+            },
+            {
+              "item": "spoon",
+              "box": [0.465, 0.6213, 0.092, 0.2023]
+            },
+            {
+              "item": "log",
+              "box": [0.06, 0.6767, 0.097, 0.187]
+            },
+            {
+              "item": "snowball",
+              "box": [0.43, 0.8933, 0.117, 0.077]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L10.lantern.01",
+              "item": "bell",
+              "box": [0.572, 0.386, 0.135, 0.1577],
+              "kind": "shape",
+              "label": "Ship bell",
+              "a": "Round clapper",
+              "b": "Diamond clapper"
+            },
+            {
+              "id": "L10.lantern.02",
+              "item": "compass",
+              "box": [0.255, 0.7113, 0.142, 0.219],
+              "kind": "orientation",
+              "label": "Compass rose",
+              "a": "Bright long pointer faces north",
+              "b": "Bright long pointer faces east"
+            },
+            {
+              "id": "L10.lantern.03",
+              "item": "carabiner",
+              "box": [0.04, 0.3813, 0.097, 0.189],
+              "kind": "presence",
+              "label": "Safety clip",
+              "a": null,
+              "b": "Gold oval clip"
+            }
+          ]
+        },
+        {
+          "id": "L10.memory",
+          "mode": "memory",
+          "modeName": "Frozen Memory",
+          "title": "Tea Before Dawn",
+          "difficulty": "Hard",
+          "requires": "L10.night",
+          "light": "first light",
+          "common": [
+            {
+              "item": "crate",
+              "box": [0.06, 0.6233, 0.217, 0.2803]
+            },
+            {
+              "item": "flask",
+              "box": [0.092, 0.3733, 0.115, 0.157]
+            },
+            {
+              "item": "hat",
+              "box": [0.275, 0.3193, 0.122, 0.1043]
+            },
+            {
+              "item": "spoon",
+              "box": [0.55, 0.298, 0.157, 0.1257]
+            },
+            {
+              "item": "lantern",
+              "box": [0.735, 0.688, 0.102, 0.229]
+            },
+            {
+              "item": "tag",
+              "box": [0.88, 0.7167, 0.087, 0.1603]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L10.memory.01",
+              "item": "kettle",
+              "box": [0.34, 0.4933, 0.317, 0.2903],
+              "kind": "orientation",
+              "label": "Copper spout",
+              "a": "Spout facing right",
+              "b": "Spout facing left"
+            },
+            {
+              "id": "L10.memory.02",
+              "item": "towel",
+              "box": [0.792, 0.386, 0.145, 0.2243],
+              "kind": "pattern",
+              "label": "Tea cloth",
+              "a": "Woven bands across the short edge",
+              "b": "Diagonal checks across the cloth"
+            },
+            {
+              "id": "L10.memory.03",
+              "item": "glove",
+              "box": [0.445, 0.8313, 0.152, 0.1257],
+              "kind": "position",
+              "label": "Glove tab",
+              "a": "Hanging loop at the thumb",
+              "b": "Hanging loop at the wrist"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "L11",
+      "name": "Blue Shelf",
+      "background": "lake11",
+      "mapPoint": [0.58, 0.875],
+      "postcard": {
+        "id": "P11",
+        "caption": "Light travels under the lip of the ice. For a moment the shelf looks lit from below."
+      },
+      "tasks": [
+        {
+          "id": "L11.day",
+          "mode": "day",
+          "modeName": "Day",
+          "title": "Packed Gear",
+          "difficulty": "Hard",
+          "requires": null,
+          "light": "glacier blue",
+          "common": [
+            {
+              "item": "tackle",
+              "box": [0.68, 0.53, 0.227, 0.307]
+            },
+            {
+              "item": "log",
+              "box": [0.842, 0.32, 0.115, 0.157]
+            },
+            {
+              "item": "rod",
+              "box": [0.495, 0.8393, 0.142, 0.1043]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L11.day.01",
+              "item": "bag",
+              "box": [0.28, 0.4047, 0.237, 0.2857],
+              "kind": "count",
+              "label": "Front clasps",
+              "a": "Two broad brass tabs",
+              "b": "One broad brass tab",
+              "overlayItems": [
+                "buckle"
+              ]
+            },
+            {
+              "id": "L11.day.02",
+              "item": "rope",
+              "box": [0.625, 0.288, 0.142, 0.189],
+              "kind": "presence",
+              "label": "Spare line",
+              "a": "Large coil of green cord",
+              "b": null
+            },
+            {
+              "id": "L11.day.03",
+              "item": "mug",
+              "box": [0.56, 0.57, 0.077, 0.2003],
+              "kind": "pattern",
+              "label": "Cup badge",
+              "a": "Yellow cup with an anchor patch",
+              "b": "Green cup with a star patch"
+            },
+            {
+              "id": "L11.day.04",
+              "item": "shovel",
+              "box": [0.22, 0.7733, 0.167, 0.1837],
+              "kind": "shape",
+              "label": "Shovel blade",
+              "a": "Curved blade",
+              "b": "Square blade"
+            },
+            {
+              "id": "L11.day.05",
+              "item": "pack",
+              "box": [0.072, 0.466, 0.125, 0.2377],
+              "kind": "state",
+              "label": "Side pocket",
+              "a": "Side flap rolled open",
+              "b": "Side flap fastened shut"
+            },
+            {
+              "id": "L11.day.06",
+              "item": "boot",
+              "box": [0.075, 0.7647, 0.112, 0.139],
+              "kind": "orientation",
+              "label": "Boot buckle",
+              "a": "Lever points inward to the left",
+              "b": "Lever points right"
+            }
+          ]
+        },
+        {
+          "id": "L11.night",
+          "mode": "night",
+          "modeName": "Night",
+          "title": "Neat Tackle Box",
+          "difficulty": "Hard",
+          "requires": "L11.day",
+          "light": "light under ice",
+          "common": [
+            {
+              "item": "icehole",
+              "box": [0.56, 0.7013, 0.297, 0.2423]
+            },
+            {
+              "item": "lantern",
+              "box": [0.82, 0.3433, 0.137, 0.227]
+            },
+            {
+              "item": "sprig",
+              "box": [0.892, 0.6667, 0.045, 0.117]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L11.night.01",
+              "item": "tackle",
+              "box": [0.245, 0.3193, 0.252, 0.251],
+              "kind": "count",
+              "label": "Latches",
+              "a": "Two separate front latches",
+              "b": "One central latch"
+            },
+            {
+              "id": "L11.night.02",
+              "item": "handle",
+              "box": [0.58, 0.4047, 0.157, 0.219],
+              "kind": "pattern",
+              "label": "Carrying grip",
+              "a": "Red herringbone wrap",
+              "b": "Blue wrap with three dots"
+            },
+            {
+              "id": "L11.night.03",
+              "item": "box",
+              "box": [0.425, 0.6613, 0.092, 0.189],
+              "kind": "shape",
+              "label": "Bait tin",
+              "a": "Square cover with clipped corners",
+              "b": "Round cover"
+            },
+            {
+              "id": "L11.night.04",
+              "item": "thermos",
+              "box": [0.2, 0.69, 0.137, 0.267],
+              "kind": "position",
+              "label": "Cord loop",
+              "a": "Loop fixed just below the cap",
+              "b": "Loop at the base of the flask"
+            },
+            {
+              "id": "L11.night.05",
+              "item": "hook",
+              "box": [0.03, 0.52, 0.127, 0.1437],
+              "kind": "orientation",
+              "label": "Barbless hook",
+              "a": "Open curve to the left",
+              "b": "Open curve to the right"
+            },
+            {
+              "id": "L11.night.06",
+              "item": "float",
+              "box": [0.062, 0.7593, 0.095, 0.131],
+              "kind": "presence",
+              "label": "Cork bobber",
+              "a": null,
+              "b": "One orange cork"
+            }
+          ]
+        },
+        {
+          "id": "L11.lantern",
+          "mode": "lantern",
+          "modeName": "Lantern Hunt",
+          "title": "Through Blue Ice",
+          "difficulty": "Hard",
+          "requires": "L11.night",
+          "light": "blue midnight",
+          "common": [
+            {
+              "item": "icehole",
+              "box": [0.075, 0.3647, 0.202, 0.2723]
+            },
+            {
+              "item": "boot",
+              "box": [0.35, 0.368, 0.107, 0.2157]
+            },
+            {
+              "item": "shovel",
+              "box": [0.75, 0.3567, 0.187, 0.2003]
+            },
+            {
+              "item": "tag",
+              "box": [0.742, 0.64, 0.105, 0.1303]
+            },
+            {
+              "item": "stone",
+              "box": [0.895, 0.7593, 0.072, 0.1843]
+            },
+            {
+              "item": "lantern",
+              "box": [0.18, 0.7247, 0.137, 0.2057]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L11.lantern.01",
+              "item": "iceblock",
+              "box": [0.405, 0.648, 0.282, 0.2957],
+              "kind": "shape",
+              "label": "Ice cut",
+              "a": "A deep V cut in the top edge",
+              "b": "A broad U cut"
+            },
+            {
+              "id": "L11.lantern.02",
+              "item": "net",
+              "box": [0.55, 0.3167, 0.107, 0.187],
+              "kind": "count",
+              "label": "Net rim",
+              "a": "Three conspicuous floats at the rim",
+              "b": "Two floats at the rim",
+              "overlayItems": [
+                "float"
+              ]
+            },
+            {
+              "id": "L11.lantern.03",
+              "item": "reel",
+              "box": [0.04, 0.8, 0.107, 0.1037],
+              "kind": "orientation",
+              "label": "Crank knob",
+              "a": "Knob at the top of the reel",
+              "b": "Knob at the bottom"
+            }
+          ]
+        },
+        {
+          "id": "L11.memory",
+          "mode": "memory",
+          "modeName": "Frozen Memory",
+          "title": "Before the Thaw",
+          "difficulty": "Hard",
+          "requires": "L11.night",
+          "light": "soft overcast",
+          "common": [
+            {
+              "item": "iceblock",
+              "box": [0.11, 0.6527, 0.287, 0.2777]
+            },
+            {
+              "item": "net",
+              "box": [0.515, 0.3513, 0.112, 0.1923]
+            },
+            {
+              "item": "flask",
+              "box": [0.16, 0.288, 0.137, 0.2423]
+            },
+            {
+              "item": "scoop",
+              "box": [0.46, 0.5967, 0.157, 0.1603]
+            },
+            {
+              "item": "hat",
+              "box": [0.862, 0.7867, 0.095, 0.117]
+            },
+            {
+              "item": "post",
+              "box": [0.065, 0.426, 0.072, 0.1443]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L11.memory.01",
+              "item": "lunchbox",
+              "box": [0.7, 0.378, 0.237, 0.2723],
+              "kind": "state",
+              "label": "Sample case",
+              "a": "Left compartment open",
+              "b": "Right compartment open"
+            },
+            {
+              "id": "L11.memory.02",
+              "item": "ring",
+              "box": [0.675, 0.7013, 0.102, 0.2023],
+              "kind": "shape",
+              "label": "Metal seal",
+              "a": "Hexagonal outer edge",
+              "b": "Circular outer edge"
+            },
+            {
+              "id": "L11.memory.03",
+              "item": "feather",
+              "box": [0.46, 0.81, 0.117, 0.147],
+              "kind": "presence",
+              "label": "Down feather",
+              "a": "A broad black feather",
+              "b": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "L12",
+      "name": "Last Light",
+      "background": "lake12",
+      "mapPoint": [0.3, 0.95833],
+      "postcard": {
+        "id": "P12",
+        "caption": "Three peaks cut into the green sky. Our tracks point home, but we stay for one more sweep of light."
+      },
+      "tasks": [
+        {
+          "id": "L12.day",
+          "mode": "day",
+          "modeName": "Day",
+          "title": "Boot Prints",
+          "difficulty": "Hard",
+          "requires": null,
+          "light": "pink daylight",
+          "common": [
+            {
+              "item": "crate",
+              "box": [0.15, 0.7193, 0.307, 0.2243]
+            },
+            {
+              "item": "track",
+              "box": [0.865, 0.7513, 0.092, 0.139]
+            },
+            {
+              "item": "twig",
+              "box": [0.08, 0.6347, 0.047, 0.149]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L12.day.01",
+              "item": "footprint",
+              "box": [0.04, 0.3433, 0.137, 0.227],
+              "kind": "presence",
+              "label": "Single print",
+              "a": "One deep heel print",
+              "b": null
+            },
+            {
+              "id": "L12.day.02",
+              "item": "bucket",
+              "box": [0.522, 0.3333, 0.265, 0.237],
+              "kind": "pattern",
+              "label": "Snow pail",
+              "a": "Green chevrons",
+              "b": "Orange checker pattern"
+            },
+            {
+              "id": "L12.day.03",
+              "item": "stool",
+              "box": [0.295, 0.4127, 0.132, 0.211],
+              "kind": "state",
+              "label": "Folding stool",
+              "a": "Thick cushion covers the seat",
+              "b": "Uncovered canvas seat",
+              "overlayItems": [
+                "cushion"
+              ]
+            },
+            {
+              "id": "L12.day.04",
+              "item": "hat",
+              "box": [0.49, 0.6713, 0.107, 0.179],
+              "kind": "orientation",
+              "label": "Earflaps",
+              "a": "Earflaps point up",
+              "b": "Earflaps hang down"
+            },
+            {
+              "id": "L12.day.05",
+              "item": "shovel",
+              "box": [0.685, 0.688, 0.132, 0.269],
+              "kind": "count",
+              "label": "Blade ribs",
+              "a": "Three raised ribs",
+              "b": "Two raised ribs"
+            },
+            {
+              "id": "L12.day.06",
+              "item": "sprig",
+              "box": [0.86, 0.49, 0.107, 0.1737],
+              "kind": "shape",
+              "label": "Fir tip",
+              "a": "Symmetric fork",
+              "b": "Long bent single tip"
+            }
+          ]
+        },
+        {
+          "id": "L12.night",
+          "mode": "night",
+          "modeName": "Night",
+          "title": "Last Light",
+          "difficulty": "Hard",
+          "requires": "L12.day",
+          "light": "aurora and sunset",
+          "common": [
+            {
+              "item": "lantern",
+              "box": [0.475, 0.6533, 0.082, 0.1703]
+            },
+            {
+              "item": "thermos",
+              "box": [0.61, 0.7193, 0.167, 0.211]
+            },
+            {
+              "item": "stone",
+              "box": [0.475, 0.8713, 0.092, 0.099]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L12.night.01",
+              "item": "hat",
+              "box": [0.1, 0.3147, 0.137, 0.2157],
+              "kind": "state",
+              "label": "Knitted cap",
+              "a": "A large pompom sits on top",
+              "b": "Plain crown"
+            },
+            {
+              "id": "L12.night.02",
+              "item": "bag",
+              "box": [0.07, 0.5967, 0.317, 0.3203],
+              "kind": "pattern",
+              "label": "Weekend bag",
+              "a": "Blue panel with a pale mountain",
+              "b": "Orange panel with a pale sun"
+            },
+            {
+              "id": "L12.night.03",
+              "item": "crate",
+              "box": [0.622, 0.36, 0.215, 0.2503],
+              "kind": "shape",
+              "label": "Case plate",
+              "a": "Round inset plate",
+              "b": "Square plate",
+              "overlayItems": [
+                "patch"
+              ]
+            },
+            {
+              "id": "L12.night.04",
+              "item": "mitten",
+              "box": [0.325, 0.386, 0.122, 0.1577],
+              "kind": "presence",
+              "label": "Spare mitten",
+              "a": "A spare amber mitten laid flat",
+              "b": null
+            },
+            {
+              "id": "L12.night.05",
+              "item": "lid",
+              "box": [0.85, 0.6847, 0.107, 0.179],
+              "kind": "presence",
+              "label": "Loose lid",
+              "a": null,
+              "b": "Thermos cap in the snow"
+            },
+            {
+              "id": "L12.night.06",
+              "item": "reed",
+              "box": [0.885, 0.3813, 0.082, 0.189],
+              "kind": "count",
+              "label": "Reed tops",
+              "a": "Two brown seed heads",
+              "b": "One seed head"
+            }
+          ]
+        },
+        {
+          "id": "L12.lantern",
+          "mode": "lantern",
+          "modeName": "Lantern Hunt",
+          "title": "Green Horizon",
+          "difficulty": "Hard",
+          "requires": "L12.night",
+          "light": "green night",
+          "common": [
+            {
+              "item": "sled",
+              "box": [0.362, 0.4633, 0.295, 0.3203]
+            },
+            {
+              "item": "pack",
+              "box": [0.755, 0.6533, 0.182, 0.2503]
+            },
+            {
+              "item": "rod",
+              "box": [0.8, 0.3593, 0.127, 0.171]
+            },
+            {
+              "item": "iceblock",
+              "box": [0.625, 0.3113, 0.132, 0.1123]
+            },
+            {
+              "item": "lantern",
+              "box": [0.18, 0.688, 0.107, 0.229]
+            },
+            {
+              "item": "hook",
+              "box": [0.03, 0.7167, 0.107, 0.1603]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L12.lantern.01",
+              "item": "flag",
+              "box": [0.312, 0.32, 0.145, 0.1037],
+              "kind": "position",
+              "label": "Trail marker",
+              "a": "Flag fixed at the top of the pole",
+              "b": "Flag tied halfway down"
+            },
+            {
+              "id": "L12.lantern.02",
+              "item": "strap",
+              "box": [0.095, 0.386, 0.132, 0.2243],
+              "kind": "count",
+              "label": "Sled strap",
+              "a": "Three square eyelets",
+              "b": "Two square eyelets"
+            },
+            {
+              "id": "L12.lantern.03",
+              "item": "track",
+              "box": [0.41, 0.8313, 0.177, 0.1257],
+              "kind": "orientation",
+              "label": "Animal trail",
+              "a": "Three paw prints turning left",
+              "b": "Three paw prints turning right"
+            }
+          ]
+        },
+        {
+          "id": "L12.memory",
+          "mode": "memory",
+          "modeName": "Frozen Memory",
+          "title": "Homeward",
+          "difficulty": "Hard",
+          "requires": "L12.night",
+          "light": "rose afterglow",
+          "common": [
+            {
+              "item": "sled",
+              "box": [0.48, 0.3947, 0.247, 0.2957]
+            },
+            {
+              "item": "hat",
+              "box": [0.062, 0.29, 0.115, 0.187]
+            },
+            {
+              "item": "towel",
+              "box": [0.265, 0.32, 0.132, 0.157]
+            },
+            {
+              "item": "boot",
+              "box": [0.37, 0.586, 0.087, 0.1843]
+            },
+            {
+              "item": "bag",
+              "box": [0.635, 0.7513, 0.142, 0.2057]
+            },
+            {
+              "item": "flask",
+              "box": [0.83, 0.7547, 0.127, 0.149]
+            }
+          ],
+          "differences": [
+            {
+              "id": "L12.memory.01",
+              "item": "blanket",
+              "box": [0.09, 0.53, 0.227, 0.307],
+              "kind": "pattern",
+              "label": "Rolled blanket",
+              "a": "White stripe winding round the roll",
+              "b": "White crosses along the roll"
+            },
+            {
+              "id": "L12.memory.02",
+              "item": "carabiner",
+              "box": [0.382, 0.8533, 0.155, 0.0903],
+              "kind": "state",
+              "label": "Spring gate",
+              "a": "Open gate",
+              "b": "Gate clipped closed"
+            },
+            {
+              "id": "L12.memory.03",
+              "item": "compass",
+              "box": [0.835, 0.466, 0.112, 0.2377],
+              "kind": "orientation",
+              "label": "Compass needle",
+              "a": "Marked end points north-west",
+              "b": "Marked end points south-east"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,17 +1,16 @@
-//
-//  SnowbankDifferencesApp.swift
-//  SnowbankDifferences
-//
-//  Created by Илья Пугачёв on 26.12.2026.
-//
-
 import SwiftUI
 
 @main
 struct SnowbankDifferencesApp: App {
+    @State private var game = LakeGame()
+
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .environment(game)
+                .environment(\.layoutDirection, .leftToRight)
+                .preferredColorScheme(.dark)
+                .tint(Color.copper)
         }
     }
 }
