@@ -37,7 +37,8 @@ struct PracticeBoard: View {
     private var memory: Bool { lesson == .memory }
     private var found: Bool { exercise.found.contains("mitten") }
     private var camera: SearchViewport { SearchViewport(size: layout.size, attempt: exercise) }
-    private var ready: Bool { !moving && phase == .active && layout.size.width > 0 }
+    private var toolsAvailable: Bool { phase == .active && layout.size.width > 0 }
+    private var ready: Bool { !moving && toolsAvailable }
 
     var body: some View {
         VStack(spacing: 8) {
@@ -129,14 +130,14 @@ struct PracticeBoard: View {
     @ViewBuilder private var controls: some View {
         switch lesson {
         case .zoom:
-            PracticeZoom(zoom: exercise.zoom, change: zoom)
-                .disabled(moving)
+            PracticeZoom(zoom: exercise.zoom, change: zoom, pan: pan)
+                .disabled(!toolsAvailable)
                 .modifier(PracticeTarget(active: coached))
         case .hint:
             Button(action: hint) {
                 HStack(spacing: 9) {
                     LakeSymbol("btnHint", size: 23)
-                    Text("Hint \(exercise.hints)")
+                    Text(found ? "Try Hint Again" : "Hint \(exercise.hints)")
                         .font(.headline.monospacedDigit())
                         .foregroundStyle(Color.copper)
                         .contentTransition(game.gentle ? .opacity : .numericText())
@@ -156,10 +157,9 @@ struct PracticeBoard: View {
                 }
                 .contentShape(Rectangle())
             }
-            .disabled(found)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .buttonStyle(LakePressStyle())
-            .accessibilityLabel("Hint")
+            .accessibilityLabel(found ? "Try Hint Again" : "Hint")
             .accessibilityValue(found ? "Marked" : "\(exercise.hints) used")
             .modifier(PracticeTarget(active: coached))
         case .memory:
@@ -221,8 +221,20 @@ struct PracticeBoard: View {
         }
     }
 
+    private func pan(_ step: CGSize) {
+        guard toolsAvailable, exercise.zoom > 1 else { return }
+        game.dismissMira()
+        let current = camera
+        let destination = CGPoint(
+            x: current.midpoint.x + current.size.width * step.width,
+            y: current.midpoint.y + current.size.height * step.height
+        )
+        let next = current.panning(from: current.midpoint, to: destination)
+        if next != current { move(to: next) }
+    }
+
     private func zoom(_ amount: CGFloat) {
-        guard ready else { return }
+        guard toolsAvailable else { return }
         game.dismissMira()
         let current = camera
         let target = current.scaling(to: amount, anchor: current.midpoint, movingTo: current.midpoint)
@@ -231,6 +243,10 @@ struct PracticeBoard: View {
             return
         }
         game.cue(.select)
+        move(to: target)
+    }
+
+    private func move(to target: SearchViewport) {
         guard !game.gentle else {
             exercise.updateViewport(target, lantern: false)
             return
@@ -248,8 +264,13 @@ struct PracticeBoard: View {
     }
 
     private func hint() {
-        guard ready, !found else { return }
+        guard ready else { return }
         game.dismissMira()
+        if found {
+            withAnimation(.easeOut(duration: 0.15)) {
+                exercise = Self.start(.hint)
+            }
+        }
         let addition = exercise.hinted.insert("mitten").inserted
         exercise.activeHint = "mitten"
         game.cue(addition ? .hint : .tap)
@@ -352,6 +373,7 @@ private struct PracticeTarget: ViewModifier {
 private struct PracticeZoom: View {
     let zoom: CGFloat
     let change: (CGFloat) -> Void
+    let pan: (CGSize) -> Void
 
     private var factor: String {
         Double(zoom).formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "en_US")))
@@ -383,6 +405,7 @@ private struct PracticeZoom: View {
             }
             .accessibilityLabel("Reset View")
             .accessibilityValue("\(factor) times")
+            .picturePanActions(zoom: zoom, move: pan)
 
             Button {
                 change(zoom + 0.5)

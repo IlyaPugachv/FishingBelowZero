@@ -206,6 +206,7 @@ private struct SaveRecovery: View {
                 .foregroundStyle(Color.copper)
                 .accessibilityHidden(true)
             Text(confirming ? "Unsaved changes may be lost." : problem.message)
+                .foregroundStyle(Color.snow)
                 .multilineTextAlignment(.center)
                 .font(.system(.title3, design: .serif, weight: .semibold))
                 .fixedSize(horizontal: false, vertical: true)

@@ -57,6 +57,9 @@ struct MiraTip: Equatable {
                 }
                 return Self(session, "score", "Each find fills a mark. Find all six to finish.")
             case .lantern:
+                if (game.record(key).attempt?.zoom ?? 1) <= 1 {
+                    return Self("play.lantern", "light", "Drag to move the light. Zoom in to unlock Pan.")
+                }
                 return Self("play.lantern", "light", "Light moves the beam. Pan moves both pictures.")
             case .memory:
                 return Self("play.memory", "memory", "Switch back to Study whenever you need it.")

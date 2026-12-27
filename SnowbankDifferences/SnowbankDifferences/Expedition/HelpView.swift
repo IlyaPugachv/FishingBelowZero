@@ -89,22 +89,25 @@ struct HelpView: View {
             }
             .buttonStyle(LakePressStyle())
             .accessibilityValue(open ? "Expanded" : "Collapsed")
-            if open {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(lesson.helpInstruction)
-                        .font(.body)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text("Practice here. This won’t change your progress.")
-                        .font(.subheadline)
-                        .foregroundStyle(Color.frost)
-                        .fixedSize(horizontal: false, vertical: true)
-                    PracticeBoard(page: lesson.rawValue)
-                        .frame(height: lesson == .memory ? 324 : 370)
-                        .id(lesson.rawValue)
+            VStack(alignment: .leading, spacing: 0) {
+                if open {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(lesson.helpInstruction)
+                            .font(.body)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text("Practice here. This won’t change your progress.")
+                            .font(.subheadline)
+                            .foregroundStyle(Color.frost)
+                            .fixedSize(horizontal: false, vertical: true)
+                        PracticeBoard(page: lesson.rawValue)
+                            .frame(height: lesson == .memory ? 324 : 370)
+                            .id(lesson.rawValue)
+                    }
+                    .padding(.bottom, 14)
+                    .transition(.opacity)
                 }
-                .padding(.bottom, 14)
-                .transition(.opacity)
             }
+            .clipped()
         }
     }
 }

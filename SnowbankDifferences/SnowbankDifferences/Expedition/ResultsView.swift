@@ -190,7 +190,7 @@ struct ResultsView: View {
             }
         case .lantern, .memory:
             LakeAction("View Journal", icon: "btnJournal", cue: .journal) {
-                game.open(.postcard(location.id))
+                game.open(.journal)
             }
         }
     }

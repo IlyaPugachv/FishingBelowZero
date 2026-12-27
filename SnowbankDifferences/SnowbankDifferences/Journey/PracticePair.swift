@@ -104,6 +104,7 @@ struct PracticePair: View {
             border.inset(by: -1).stroke(Color.frost.opacity(0.34), lineWidth: 1)
         }
         .accessibilityElement(children: .contain)
+        .contentShape(.accessibility, border)
         .accessibilityLabel(label)
     }
 

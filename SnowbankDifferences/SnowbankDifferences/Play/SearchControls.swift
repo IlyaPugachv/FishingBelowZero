@@ -187,14 +187,7 @@ struct SearchToolRail: View {
             .accessibilityLabel("Reset View")
             .accessibilityValue("\(amount) times")
             .accessibilityHint("Show the whole picture.")
-            .accessibilityActions {
-                if zoom > 1 {
-                    Button("Pan up") { perform(.adjustView(CGSize(width: 0, height: 0.3))) }
-                    Button("Pan down") { perform(.adjustView(CGSize(width: 0, height: -0.3))) }
-                    Button("Pan left") { perform(.adjustView(CGSize(width: 0.3, height: 0))) }
-                    Button("Pan right") { perform(.adjustView(CGSize(width: -0.3, height: 0))) }
-                }
-            }
+            .picturePanActions(zoom: zoom) { perform(.adjustView($0)) }
             zoomStep(plus: true)
         }
         .buttonStyle(LakePressStyle())
@@ -264,6 +257,19 @@ struct SearchToolRail: View {
 
     private var railShape: RoundedRectangle {
         RoundedRectangle(cornerRadius: 12, style: .continuous)
+    }
+}
+
+extension View {
+    func picturePanActions(zoom: CGFloat, move: @escaping (CGSize) -> Void) -> some View {
+        accessibilityActions {
+            if zoom > 1 {
+                Button("Pan up") { move(CGSize(width: 0, height: 0.3)) }
+                Button("Pan down") { move(CGSize(width: 0, height: -0.3)) }
+                Button("Pan left") { move(CGSize(width: 0.3, height: 0)) }
+                Button("Pan right") { move(CGSize(width: -0.3, height: 0)) }
+            }
+        }
     }
 }
 

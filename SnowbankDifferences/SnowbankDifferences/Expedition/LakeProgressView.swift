@@ -238,22 +238,25 @@ private struct LocationStatistics: View {
             .buttonStyle(LakePressStyle())
             .accessibilityLabel(stop.name)
             .accessibilityValue("\(completed) of \(stop.tasks.count) tasks complete. \(expanded ? "Expanded" : "Collapsed")")
-            if expanded {
-                VStack(spacing: 16) {
-                    ForEach(stop.tasks) { entry in
-                        RecordDetails(
-                            task: entry,
-                            record: game.record(entry.id),
-                            available: game.unlocked(entry)
-                        )
+            VStack(alignment: .leading, spacing: 0) {
+                if expanded {
+                    VStack(spacing: 16) {
+                        ForEach(stop.tasks) { entry in
+                            RecordDetails(
+                                task: entry,
+                                record: game.record(entry.id),
+                                available: game.unlocked(entry)
+                            )
+                        }
+                        LakeAction("View Location", icon: "btnMap", primary: false, cue: .map) {
+                            game.open(.location(stop.id))
+                        }
                     }
-                    LakeAction("View Location", icon: "btnMap", primary: false, cue: .map) {
-                        game.open(.location(stop.id))
-                    }
+                    .padding(.bottom, 20)
+                    .transition(.opacity)
                 }
-                .padding(.bottom, 20)
-                .transition(.opacity)
             }
+            .clipped()
         }
     }
 }

@@ -189,19 +189,36 @@ struct LakeHorizon: View {
     var night = false
     var horizon: CGFloat = 0.42
 
+    private var landmarkX: CGFloat {
+        switch location.id {
+        case "L01": 0.21
+        case "L02", "L10": 0.88
+        case "L03": 0.38
+        case "L04": 0.23
+        case "L05", "L11": 0.31
+        case "L06": 0.86
+        case "L07": 0.18
+        case "L08": 0.71
+        case "L09": 0.78
+        default: 0.5
+        }
+    }
+
     var body: some View {
         GeometryReader { proxy in
-            let width = max(proxy.size.width, proxy.size.height * 1.65)
+            let shoreline: CGFloat = 0.2
+            let width = max(proxy.size.width, proxy.size.height * horizon / shoreline * 4 / 3)
             let height = width * 0.75
-            let offset = max(proxy.size.height - height, min(0, proxy.size.height * horizon - height * 0.2))
+            let x = min(0, max(proxy.size.width - width, proxy.size.width / 2 - width * landmarkX))
+            let y = min(0, proxy.size.height * horizon - height * shoreline)
             LakeLandscape(location.background)
                 .frame(width: width, height: height)
-                .offset(x: (proxy.size.width - width) / 2, y: offset)
+                .offset(x: x, y: y)
                 .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
                 .overlay {
                     if night {
                         LinearGradient(
-                            colors: [Color(hex: 0x07132D), Color(hex: 0x2C6090), Color(hex: 0x496E95)],
+                            colors: [Color(hex: 0x293F72), Color(hex: 0x5184B1), Color(hex: 0x324F79)],
                             startPoint: .top,
                             endPoint: .bottom
                         )

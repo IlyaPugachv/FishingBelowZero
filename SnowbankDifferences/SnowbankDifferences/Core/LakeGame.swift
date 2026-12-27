@@ -450,6 +450,7 @@ final class LakeGame {
     private func destinationChanged(previous: LakeRoute?) {
         dismissMira()
         touchedBoard = false
+        selectedHelp = 0
         if case .play = previous { LakeImageCache.releaseLandscape() }
         if previous == .results, path.last != .results, progress.pending != nil {
             var next = progress
@@ -527,6 +528,7 @@ final class LakeGame {
                 return
             }
             self.tip = context
+            if context.target == "score" { self.selectedHelp = 1 }
         }
     }
 
@@ -537,8 +539,10 @@ final class LakeGame {
             cue(.tap)
             dismissMira()
         } else {
-            tip = MiraTip.context(in: self, request: selectedHelp % 2 + 1)
-            selectedHelp += 1
+            tip = MiraTip.context(in: self, request: selectedHelp)
+            if case .play = currentRoute {
+                selectedHelp = (selectedHelp + 1) % 3
+            }
             cue(.mira)
         }
     }

@@ -109,6 +109,7 @@ struct ComparisonPicture: View {
             )
         }
         .accessibilityElement(children: .contain)
+        .contentShape(.accessibility, border)
         .accessibilityLabel(name)
     }
 

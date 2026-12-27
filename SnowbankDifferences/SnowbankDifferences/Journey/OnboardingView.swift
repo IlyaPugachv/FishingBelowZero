@@ -56,6 +56,8 @@ struct OnboardingView: View {
         page > 1 || replay
     }
 
+    private var pageDuration: Double { game.gentle ? 0.13 : 0.24 }
+
     private var stepTransition: AnyTransition {
         guard !game.gentle else { return .opacity }
         let delta: CGFloat = advancing ? 16 : -16
@@ -108,6 +110,13 @@ struct OnboardingView: View {
         }
         .onChange(of: page) { _, _ in
             game.scheduleMira()
+        }
+        .task(id: page) {
+            guard changing else { return }
+            try? await Task.sleep(for: .seconds(pageDuration))
+            guard !Task.isCancelled else { return }
+            changing = false
+            readingTitle = true
         }
         .accessibilityAction(.escape) {
             if canReturn {
@@ -217,16 +226,13 @@ struct OnboardingView: View {
         game.dismissMira()
         advancing = number > page
         changing = true
-        let move: Animation = game.gentle ? .easeInOut(duration: 0.13) : .smooth(duration: 0.24)
+        let move: Animation = game.gentle ? .easeInOut(duration: pageDuration) : .smooth(duration: pageDuration)
         withAnimation(move) {
             if replay {
                 game.replayPage = number
             } else {
                 game.introPage = number
             }
-        } completion: {
-            changing = false
-            readingTitle = true
         }
     }
 

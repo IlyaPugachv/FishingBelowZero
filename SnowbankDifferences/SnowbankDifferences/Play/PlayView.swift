@@ -39,8 +39,7 @@ private struct SearchSession: View {
     @State private var finishing = false
     @State private var answerInB = false
     @State private var sendingLoop = false
-    @State private var changingView = false
-    @State private var movement = 0
+    @State private var movementEnd: ContinuousClock.Instant?
     @State private var coveredAttempt: LakeAttempt?
     @State private var switching = false
     @State private var shutter = 0.0
@@ -72,8 +71,12 @@ private struct SearchSession: View {
         finishing && game.lastResult?.taskID == task.id && game.record(task.id).attempt == nil
     }
 
+    private var toolsAvailable: Bool {
+        canInteract && !switching && layout.size.width > 0
+    }
+
     private var canSearch: Bool {
-        canInteract && !switching && !changingView && layout.size.width > 0
+        toolsAvailable && movementEnd == nil
     }
 
     private var viewport: SearchViewport {
@@ -109,7 +112,6 @@ private struct SearchSession: View {
                         perform: handle
                     )
                     .padding(.horizontal, 16)
-                    .disabled(changingView)
                     .opacity(opening ? 0 : 1)
                     .layoutPriority(1)
                 }
@@ -121,7 +123,7 @@ private struct SearchSession: View {
                 )
                 .padding(.horizontal, 12)
                 .padding(.top, 8)
-                .disabled(switching || changingView)
+                .disabled(!toolsAvailable)
                 .opacity(opening ? 0 : 1)
                 .layoutPriority(1)
             }
@@ -140,6 +142,10 @@ private struct SearchSession: View {
                 .accessibilityHidden(true)
             }
         }
+        .task(id: switchID) { [switchID] in
+            guard memory, switching else { return }
+            await revealPicture(request: switchID)
+        }
         .task(id: victorySaved) {
             guard victorySaved, !game.gentle else { return }
             do {
@@ -150,7 +156,13 @@ private struct SearchSession: View {
             guard phase == .active, !leaving else { return }
             sendingLoop = true
         }
-        .onAppear(perform: reveal)
+        .task { await reveal() }
+        .task(id: movementEnd) {
+            guard let end = movementEnd else { return }
+            try? await Task.sleep(until: end, clock: .continuous)
+            guard !Task.isCancelled, movementEnd == end else { return }
+            movementEnd = nil
+        }
         .onDisappear {
             leaving = true
             endGesture()
@@ -232,12 +244,12 @@ private struct SearchSession: View {
         }
     }
 
-    private func pane(attempt: LakeAttempt, camera: SearchViewport, variantB: Bool) -> some View {
+    private func pane(attempt displayed: LakeAttempt, camera: SearchViewport, variantB: Bool) -> some View {
         ComparisonPicture(
             location: location,
             task: task,
             scene: scene,
-            attempt: attempt,
+            attempt: displayed,
             camera: camera,
             variantB: variantB,
             pulse: coveredAttempt == nil ? pulse : nil,
@@ -259,17 +271,15 @@ private struct SearchSession: View {
         }
     }
 
-    private func reveal() {
+    private func reveal() async {
         leaving = false
-        guard opening else {
-            ready = true
-            return
+        if opening {
+            let duration = game.gentle ? 0.12 : 0.28
+            withAnimation(.easeOut(duration: duration)) { opening = false }
+            try? await Task.sleep(for: .seconds(duration))
         }
-        withAnimation(.easeOut(duration: game.gentle ? 0.12 : 0.28)) {
-            opening = false
-        } completion: {
-            ready = true
-        }
+        guard !Task.isCancelled else { return }
+        ready = true
     }
 
     private func handle(_ action: SearchAction) {
@@ -281,13 +291,13 @@ private struct SearchSession: View {
             game.cue(.tap)
             game.back()
         case .zoomBy(let step):
-            guard canSearch else { return }
+            guard toolsAvailable else { return }
             zoom(to: attempt.zoom + step)
         case .resetView:
-            guard canSearch else { return }
+            guard toolsAvailable else { return }
             zoom(to: 1)
         case .adjustView(let step):
-            guard canSearch else { return }
+            guard toolsAvailable else { return }
             let camera = viewport
             let target = CGPoint(
                 x: camera.midpoint.x + camera.size.width * step.width,
@@ -298,10 +308,10 @@ private struct SearchSession: View {
                 applyView(next)
             }
         case .hint:
-            guard canSearch else { return }
+            guard toolsAvailable else { return }
             requestHint()
         case .restart:
-            guard canSearch else { return }
+            guard toolsAvailable else { return }
             game.cue(.warning)
             restarting = true
         case .selectSegment(let second):
@@ -324,15 +334,9 @@ private struct SearchSession: View {
         if game.gentle || viewport == target {
             attempt.updateViewport(target, lantern: lantern)
         } else {
-            movement += 1
-            let generation = movement
-            changingView = true
+            movementEnd = .now.advanced(by: .seconds(duration))
             withAnimation(.smooth(duration: duration)) {
                 attempt.updateViewport(target, lantern: lantern)
-            } completion: {
-                if movement == generation {
-                    changingView = false
-                }
             }
         }
         game.save(attempt)
@@ -356,35 +360,30 @@ private struct SearchSession: View {
     }
 
     private func switchPicture(to next: LakeAttempt) {
-        if coveredAttempt != nil {
-            attempt = next
-            game.save(next)
-            return
+        if coveredAttempt == nil {
+            coveredAttempt = attempt
+            switching = true
+            switchID += 1
         }
-        switchID += 1
-        let request = switchID
-        switching = true
-        let incoming = game.gentle ? 0.1 : 0.085
-        coveredAttempt = attempt
         attempt = next
         game.save(next)
-        withAnimation(.easeIn(duration: incoming), completionCriteria: .removed) {
-            shutter = 1
-        } completion: {
-            guard switchID == request else { return }
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction) {
-                coveredAttempt = nil
-            }
-            withAnimation(.easeOut(duration: incoming), completionCriteria: .removed) {
-                shutter = 0
-            } completion: {
-                if switchID == request {
-                    switching = false
-                }
-            }
+    }
+
+    private func revealPicture(request: Int) async {
+        guard request == switchID else { return }
+        let duration = game.gentle ? 0.1 : 0.085
+        withAnimation(.easeIn(duration: duration)) { shutter = 1 }
+        try? await Task.sleep(for: .seconds(duration))
+        guard !Task.isCancelled, request == switchID else { return }
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            coveredAttempt = nil
         }
+        withAnimation(.easeOut(duration: duration)) { shutter = 0 }
+        try? await Task.sleep(for: .seconds(duration))
+        guard !Task.isCancelled, request == switchID else { return }
+        switching = false
     }
 
     private func requestHint() {
