@@ -38,7 +38,7 @@ struct MiraTip: Equatable {
                 return Self("visit.day", "day", "Start with Day here. Find six changes to open Night.")
             }
             if game.record(key + ".night").completed {
-                return Self("visit.again", "night", "You can revisit this shore and improve your best result.")
+                return Self("visit.again", "night", "Replay Night or choose a challenge below.")
             }
             return Self("visit.night", "night", "Visit after dark to collect a postcard.")
         case .play(let key):
@@ -109,15 +109,35 @@ struct MiraAnchors: PreferenceKey {
 }
 
 extension View {
+    @ViewBuilder
     func dismissGuideOnScroll(_ game: LakeGame) -> some View {
-        simultaneousGesture(
-            DragGesture(minimumDistance: 12).onChanged { _ in
-                game.dismissMira()
+        if #available(iOS 18.0, *) {
+            onScrollPhaseChange { _, phase in
+                if phase == .interacting { game.dismissMira() }
             }
-        )
+        } else {
+            simultaneousGesture(
+                DragGesture(minimumDistance: 12).onChanged { value in
+                    if abs(value.translation.height) > abs(value.translation.width) {
+                        game.dismissMira()
+                    }
+                },
+                including: game.tip == nil ? .subviews : .all
+            )
+        }
     }
 
     func miraTarget(_ key: String) -> some View {
+        miraAnchor(key).miraFocus(key)
+    }
+
+    func miraAnchor(_ key: String) -> some View {
+        transformAnchorPreference(key: MiraAnchors.self, value: .bounds) { anchors, frame in
+            anchors[key] = frame
+        }
+    }
+
+    func miraFocus(_ key: String?) -> some View {
         modifier(MiraTarget(name: key))
     }
 }
@@ -126,14 +146,13 @@ private struct MiraTarget: ViewModifier {
     @Environment(LakeGame.self) private var game
     @AccessibilityFocusState private var focused: Bool
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-    let name: String
+    let name: String?
 
     func body(content: Content) -> some View {
         content
-            .anchorPreference(key: MiraAnchors.self, value: .bounds) { [name: $0] }
             .accessibilityFocused($focused)
             .onChange(of: game.tip) { old, new in
-                if voiceOver, new == nil, old?.target == name, game.failure == nil {
+                if let name, voiceOver, new == nil, old?.target == name, game.failure == nil {
                     focused = true
                 }
             }

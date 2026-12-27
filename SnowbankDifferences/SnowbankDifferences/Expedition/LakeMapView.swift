@@ -170,6 +170,7 @@ private struct MapStation: View {
         .accessibilityLabel("\(stop.name), \(stop.task(.day).difficulty)")
         .accessibilityValue(accessibilityStatus)
         .accessibilityHint("Open location")
+        .miraFocus(emphasized ? "firstStop" : nil)
     }
 
     private var marker: some View {
@@ -219,7 +220,7 @@ private struct MapStation: View {
             layout {
                 if emphasized {
                     MapCondition(mode: .day, record: day, available: true)
-                        .miraTarget("firstStop")
+                        .miraAnchor("firstStop")
                 } else {
                     MapCondition(mode: .day, record: day, available: true)
                 }

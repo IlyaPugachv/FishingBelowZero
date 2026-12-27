@@ -88,7 +88,7 @@ struct OnboardingView: View {
                 PracticeBoard(page: page, coached: true)
                     .padding(.horizontal, inset)
                     .allowsHitTesting(!changing)
-                LakeAction(lesson == .memory ? "Start" : "Next") {
+                LakeAction(lesson == .memory ? (replay ? "Done" : "Start") : "Next") {
                     advance()
                 }
                 .contentTransition(.opacity)
@@ -148,14 +148,6 @@ struct OnboardingView: View {
 
             Spacer(minLength: 0)
 
-            Text("\(page) of \(PracticeLesson.allCases.count)")
-                .font(.subheadline.weight(.medium).monospacedDigit())
-                .foregroundStyle(Color.frost)
-                .contentTransition(game.gentle ? .opacity : .numericText(countsDown: !advancing))
-                .accessibilityLabel("Page \(page) of \(PracticeLesson.allCases.count)")
-
-            Spacer(minLength: 0)
-
             GuideButton()
             Button {
                 guard !exiting else { return }
@@ -166,6 +158,14 @@ struct OnboardingView: View {
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
+        }
+        .overlay {
+            Text("\(page) of \(PracticeLesson.allCases.count)")
+                .font(.subheadline.weight(.medium).monospacedDigit())
+                .foregroundStyle(Color.frost)
+                .contentTransition(game.gentle ? .opacity : .numericText(countsDown: !advancing))
+                .accessibilityLabel("Page \(page) of \(PracticeLesson.allCases.count)")
+                .allowsHitTesting(false)
         }
         .lineLimit(1)
         .font(.body.weight(.medium))

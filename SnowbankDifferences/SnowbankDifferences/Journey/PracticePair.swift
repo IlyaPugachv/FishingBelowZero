@@ -137,7 +137,7 @@ struct PracticePair: View {
             let point = lantern ? camera.beamCenter : camera.project(PracticeObject.rightHand.center)
             Color.clear
                 .frame(width: size, height: size)
-                .miraTarget("practice")
+                .miraAnchor("practice")
                 .position(point)
                 .accessibilityHidden(true)
                 .allowsHitTesting(false)
@@ -163,6 +163,7 @@ struct PracticePair: View {
                 .accessibilityLabel("\(label). \(name)")
                 .accessibilityValue(item == .rightHand && found ? "Marked" : "")
                 .accessibilitySortPriority(Double(3 - item.rawValue))
+                .miraFocus(coached && !variantB && (lesson == .compare || lantern) && item == .rightHand ? "practice" : nil)
                 .position(center)
                 if lantern {
                     button.accessibilityAction(named: Text("Move light here")) {

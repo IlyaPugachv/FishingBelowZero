@@ -36,6 +36,7 @@ struct PostcardView: View {
                     .padding(.top, 12)
                     panorama
                     endpoints
+                        .miraAnchor("tipControls")
                     Text(location.postcard.caption)
                         .font(.system(.body, design: .serif))
                         .italic()
@@ -97,6 +98,7 @@ struct PostcardView: View {
         .shadow(color: .black.opacity(0.28), radius: 8, y: 4)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Day and night divider")
+        .miraFocus("slider")
         .accessibilityValue("\(Int((daylight * 100).rounded())) percent day")
         .accessibilityHint("Adjust to reveal the shore by day or by night.")
         .accessibilityAdjustableAction { direction in
@@ -124,7 +126,8 @@ struct PostcardView: View {
         .scaleEffect(dragging && !game.gentle ? 1.08 : 1)
         .shadow(color: .black.opacity(0.36), radius: 3)
         .frame(width: 44, height: 44)
-        .fieldTarget("slider")
+        .miraAnchor("slider")
+        .id("guide.slider")
     }
 
     private var endpoints: some View {

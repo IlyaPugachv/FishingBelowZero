@@ -54,6 +54,7 @@ struct LocationView: View {
                         }
                         .padding(.horizontal, 12)
                         .padding(.vertical, 12)
+                        .miraAnchor("tipControls")
                         .offset(y: game.gentle || revealed ? 0 : 10)
                         .opacity(revealed ? 1 : 0)
                     }

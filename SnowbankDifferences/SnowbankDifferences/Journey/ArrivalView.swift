@@ -5,15 +5,15 @@ import UIKit
 private nonisolated struct ArrivalPayload: Sendable {
     let archive: LakeArchive
 
-    static func prepare() throws -> ArrivalPayload {
-        let archive = try LakeArchive.prepare()
+    static func prepare(resetInvalid: Bool) throws -> ArrivalPayload {
+        let archive = try LakeArchive.prepare(resetInvalid: resetInvalid)
         try LakeArtwork.checkFiles(in: archive.catalog)
         return ArrivalPayload(archive: archive)
     }
 
-    @MainActor static func read() async -> Result<ArrivalPayload, LakeFailure> {
+    @MainActor static func read(resetInvalid: Bool = false) async -> Result<ArrivalPayload, LakeFailure> {
         let operation = Task.detached(priority: .userInitiated) {
-            try ArrivalPayload.prepare()
+            try ArrivalPayload.prepare(resetInvalid: resetInvalid)
         }
         do {
             let payload = try await withTaskCancellationHandler {
@@ -88,6 +88,8 @@ struct ArrivalRecovery: View {
     let problem: LakeFailure
     @State private var reading = false
     @State private var attempts = 0
+    @State private var confirmingReset = false
+    @State private var resetInvalid = false
 
     var body: some View {
         ZStack {
@@ -114,6 +116,7 @@ struct ArrivalRecovery: View {
                         Button {
                             guard !reading else { return }
                             game.cue(.tap)
+                            resetInvalid = false
                             reading = true
                             attempts += 1
                         } label: {
@@ -132,6 +135,15 @@ struct ArrivalRecovery: View {
                         .buttonStyle(LakePressStyle())
                         .disabled(reading)
                         .padding(.top, 8)
+                        if problem == .badProgress {
+                            Button("Reset Progress", role: .destructive) {
+                                game.cue(.warning)
+                                confirmingReset = true
+                            }
+                            .frame(minHeight: 44)
+                            .disabled(reading)
+                            .buttonStyle(LakePressStyle())
+                        }
                     }
                     .padding(28)
                     .frame(minHeight: area.size.height)
@@ -139,9 +151,20 @@ struct ArrivalRecovery: View {
                 .scrollBounceBehavior(.basedOnSize)
             }
         }
+        .alert("Reset progress?", isPresented: $confirmingReset) {
+            Button("Cancel", role: .cancel) { game.cue(.tap) }
+            Button("Reset Progress", role: .destructive) {
+                game.cue(.tap)
+                resetInvalid = true
+                reading = true
+                attempts += 1
+            }
+        } message: {
+            Text("This replaces the unreadable journal and clears all attempts, records, postcards and badges. This cannot be undone.")
+        }
         .task(id: attempts) {
             guard attempts > 0 else { return }
-            let response = await ArrivalPayload.read()
+            let response = await ArrivalPayload.read(resetInvalid: resetInvalid)
             guard !Task.isCancelled else { return }
             reading = false
             switch response {

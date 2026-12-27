@@ -94,6 +94,7 @@ nonisolated struct LakeLocation: Identifiable, Decodable, Hashable, Sendable {
 nonisolated enum LakeFailure: Error, Equatable, Sendable {
     case noScenes
     case badProgress
+    case journalUnavailable
     case late
     case write
     case finish
@@ -104,6 +105,7 @@ nonisolated enum LakeFailure: Error, Equatable, Sendable {
         switch self {
         case .noScenes, .image: "Some scenes are unavailable."
         case .badProgress: "Your saved progress could not be opened."
+        case .journalUnavailable: "Your journal is unavailable. Try again when you can access your files."
         case .late: "The lake is taking longer to open."
         case .write: "Your progress couldn’t be saved."
         case .finish: "Your result couldn’t be saved."

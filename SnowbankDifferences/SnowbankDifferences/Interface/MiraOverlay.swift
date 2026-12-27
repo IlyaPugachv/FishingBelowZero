@@ -11,7 +11,12 @@ struct MiraOverlay: View {
             let frame = anchors[tip.target].map { proxy[$0] } ?? .zero
             let visible = frame.intersection(viewport)
             if !visible.isNull, visible.width > 5, visible.height > 5 {
-                MiraCallout(tip: tip, target: visible, viewport: viewport)
+                MiraCallout(
+                    tip: tip,
+                    target: visible,
+                    viewport: viewport,
+                    controls: anchors["tipControls"].map { proxy[$0] }
+                )
             } else {
                 Color.clear
                     .allowsHitTesting(false)
@@ -38,19 +43,27 @@ private struct MiraCallout: View {
     let tip: MiraTip
     let target: CGRect
     let viewport: CGRect
+    let controls: CGRect?
 
     private var window: CGRect {
         target.insetBy(dx: -6, dy: -6)
             .intersection(viewport.insetBy(dx: 2, dy: 2))
     }
 
+    private var reserved: CGRect {
+        guard let controls else { return window }
+        let group = window.union(controls)
+        let room = max(group.minY - 56, viewport.maxY - group.maxY)
+        return room >= 100 ? group : window
+    }
+
     private var above: Bool {
-        window.minY - 56 > viewport.maxY - window.maxY
+        reserved.minY - 56 > viewport.maxY - reserved.maxY
     }
 
     private var panel: CGRect {
-        let start = above ? 56.0 : window.maxY + 10
-        let end = above ? window.minY - 10 : viewport.maxY - 8
+        let start = above ? 56.0 : reserved.maxY + 10
+        let end = above ? reserved.minY - 10 : viewport.maxY - 8
         let room = max(76, end - start)
         let height = min(room, type.isAccessibilitySize ? 244 : type >= .xxLarge ? 166 : 132)
         let width = min(viewport.width - 24, 382)

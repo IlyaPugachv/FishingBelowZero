@@ -407,7 +407,8 @@ private struct SearchSession: View {
             applyView(target, duration: 0.3)
         }
         let index = scene.readingOrder.firstIndex(where: { $0.id == item.id }) ?? 0
-        announce("Hint. Look in area \(index + 1). \(attempt.hints) hints used.")
+        let usage = attempt.hints == 1 ? "1 hint used" : "\(attempt.hints) hints used"
+        announce("Hint. Look in area \(index + 1). \(usage).")
     }
 
     private func contact(_ event: SceneContact) {

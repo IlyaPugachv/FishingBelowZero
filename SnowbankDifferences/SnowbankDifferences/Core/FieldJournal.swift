@@ -204,7 +204,7 @@ nonisolated struct LakeArchive: Sendable {
     let journal: FieldJournal
     let file: URL
 
-    static func prepare() throws -> LakeArchive {
+    static func prepare(resetInvalid: Bool = false) throws -> LakeArchive {
         let catalog = try LakeCatalog.read()
         do {
             let manager = FileManager.default
@@ -223,12 +223,20 @@ nonisolated struct LakeArchive: Sendable {
             var journal = FieldJournal()
             if manager.fileExists(atPath: file.path) {
                 let contents = try Data(contentsOf: file)
-                journal = try JSONDecoder().decode(FieldJournal.self, from: contents)
-                try journal.validate(in: catalog)
+                do {
+                    let saved = try JSONDecoder().decode(FieldJournal.self, from: contents)
+                    try saved.validate(in: catalog)
+                    journal = saved
+                } catch {
+                    guard resetInvalid else { throw LakeFailure.badProgress }
+                    try write(journal, to: file)
+                }
             }
             return LakeArchive(catalog: catalog, journal: journal, file: file)
+        } catch let failure as LakeFailure {
+            throw failure
         } catch {
-            throw LakeFailure.badProgress
+            throw LakeFailure.journalUnavailable
         }
     }
 
