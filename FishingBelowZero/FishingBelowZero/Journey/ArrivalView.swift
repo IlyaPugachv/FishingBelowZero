@@ -188,7 +188,6 @@ extension LakeOfferPage {
         private var preparation: WKNavigation?
         private var isUserAgentReady = false
         private var awaitingFirstPage = false
-        private var firstPageTimeout: Task<Void, Never>?
         private let game: LakeGame
         private let onInterruption: (PageInterruption?) -> Void
         private let onInitialFailure: () -> Void
@@ -217,18 +216,11 @@ extension LakeOfferPage {
             pane.navigationDelegate = self
             pane.uiDelegate = self
             awaitingFirstPage = true
-            firstPageTimeout = Task { [weak self] in
-                do { try await Task.sleep(for: .seconds(8)) }
-                catch { return }
-                guard !Task.isCancelled else { return }
-                self?.finishFirstPage(failed: true)
-            }
             preparation = URL(string: "about:blank").flatMap { pane.load(URLRequest(url: $0)) }
             if preparation == nil { finishUserAgentPreparation(base: nil) }
         }
 
         func detach() {
-            firstPageTimeout?.cancel()
             awaitingFirstPage = false
             preparation = nil
             removePopup()
@@ -251,7 +243,7 @@ extension LakeOfferPage {
             guard awaitingFirstPage, sourcePage === pane, isUserAgentReady,
                   let navigation, navigation !== preparation, navigation === mainLoad.navigation,
                   let scheme = sourcePage.url?.scheme?.lowercased(), scheme == "https" || scheme == "http" else { return }
-            finishFirstPage(failed: false)
+            awaitingFirstPage = false
         }
 
         func webView(_ sourcePage: WKWebView, didFinish navigation: WKNavigation!) {
@@ -292,20 +284,18 @@ extension LakeOfferPage {
             guard isUserAgentReady, let pane, let destination, destination != lastDestination else { return }
             guard awaitingFirstPage, game.arrival == .offer(destination) else { return }
             guard !game.signalLost else {
-                finishFirstPage(failed: true)
+                failInitialLoad()
                 return
             }
             lastDestination = destination
             mainLoad.navigation = pane.load(URLRequest(url: destination))
-            if mainLoad.navigation == nil { finishFirstPage(failed: true) }
+            if mainLoad.navigation == nil { failInitialLoad() }
         }
 
-        private func finishFirstPage(failed: Bool) {
+        private func failInitialLoad() {
             guard awaitingFirstPage else { return }
             awaitingFirstPage = false
-            firstPageTimeout?.cancel()
-            firstPageTimeout = nil
-            if failed { onInitialFailure() }
+            onInitialFailure()
         }
 
         func webView(_ sourcePage: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
@@ -331,7 +321,7 @@ extension LakeOfferPage {
                 return
             }
             decisionHandler(.cancel)
-            finishFirstPage(failed: true)
+            failInitialLoad()
         }
 
         func webView(
@@ -434,7 +424,7 @@ extension LakeOfferPage {
             guard let navigation, navigation === load.navigation,
                   (error as NSError).code != NSURLErrorCancelled else { return }
             if sourcePage === pane, awaitingFirstPage {
-                finishFirstPage(failed: true)
+                failInitialLoad()
                 return
             }
             guard load.interruption == nil, LakePublications.isAccessInterrupted(error) else { return }
@@ -457,7 +447,7 @@ extension LakeOfferPage {
         func webViewWebContentProcessDidTerminate(_ sourcePage: WKWebView) {
             guard sourcePage === pane else { return }
             if isUserAgentReady {
-                finishFirstPage(failed: true)
+                failInitialLoad()
             } else {
                 finishUserAgentPreparation(base: nil)
             }
