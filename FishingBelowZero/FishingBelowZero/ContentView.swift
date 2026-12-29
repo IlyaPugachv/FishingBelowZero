@@ -66,34 +66,34 @@ struct ContentView: View {
         switch game.arrival {
         case .loading:
             ArrivalView()
-        case .offer(let url):
+        case .offer(let offerLink):
             ZStack {
                 Color.black.ignoresSafeArea()
-                LakeOfferBrowser(destination: url, game: game, onInterruption: { problem in
-                    guard game.arrival == .offer(url) else { return }
+                LakeOfferPage(destination: offerLink, game: game, onInterruption: { problem in
+                    guard game.arrival == .offer(offerLink) else { return }
                     interruption = problem
                 }) {
-                    game.leaveOffer(url)
+                    game.leaveOffer(offerLink)
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if game.offline || interruption != nil {
-                    ConnectionNotice(offline: game.offline, retry: retryAction(for: url),
-                                     exitTitle: game.offline ? "Play offline" : "Back to game") {
-                        game.leaveOffer(url, directlyToGame: true)
+                if game.signalLost || interruption != nil {
+                    SignalNotice(signalLost: game.signalLost, retry: retryAction(for: offerLink),
+                                 exitTitle: game.signalLost ? "Play offline" : "Back to game") {
+                        game.leaveOffer(offerLink, directlyToGame: true)
                     }
                 }
             }
-            .onChange(of: game.reconnectCount) { retryIfReconnected(url) }
+            .onChange(of: game.signalRestorations) { retryWhenSignalReturns(offerLink) }
             .onChange(of: phase) {
                 if phase == .active { game.retryNewsIfNeeded() }
-                retryIfReconnected(url)
+                retryWhenSignalReturns(offerLink)
             }
-            .onChange(of: interruption?.id) { retryIfReconnected(url) }
+            .onChange(of: interruption?.id) { retryWhenSignalReturns(offerLink) }
             .onDisappear { interruption = nil }
             .overlay(alignment: .topLeading) {
                 if game.showLakeExit == true {
-                    Button { closeOffer(url) } label: {
+                    Button { closeOffer(offerLink) } label: {
                         Image(systemName: "xmark")
                             .font(.lake(.headline))
                             .foregroundStyle(Color.snow)
@@ -106,7 +106,7 @@ struct ContentView: View {
                     .padding(.leading, 12)
                 }
             }
-            .accessibilityAction(.escape) { closeOffer(url) }
+            .accessibilityAction(.escape) { closeOffer(offerLink) }
             .preferredColorScheme(.light)
         case .fieldGuide:
             LakeFieldGuide(launchDeadline: game.launchDeadline, onExit: game.leaveFieldGuide)
@@ -130,24 +130,24 @@ struct ContentView: View {
         }
     }
 
-    private func closeOffer(_ url: URL) {
-        guard game.arrival == .offer(url) else { return }
+    private func closeOffer(_ offerLink: URL) {
+        guard game.arrival == .offer(offerLink) else { return }
         game.cue(.tap)
-        game.leaveOffer(url, directlyToGame: true)
+        game.leaveOffer(offerLink, directlyToGame: true)
     }
 
-    private func retryAction(for url: URL) -> (() -> Void)? {
+    private func retryAction(for offerLink: URL) -> (() -> Void)? {
         guard let problem = interruption, let retry = problem.retry else { return nil }
         return {
-            guard interruption?.id == problem.id, game.arrival == .offer(url),
-                  phase == .active, !game.offline, retry() else { return }
+            guard interruption?.id == problem.id, game.arrival == .offer(offerLink),
+                  phase == .active, !game.signalLost, retry() else { return }
             interruption = nil
         }
     }
 
-    private func retryIfReconnected(_ url: URL) {
-        guard let problem = interruption, problem.generation < game.reconnectCount else { return }
-        retryAction(for: url)?()
+    private func retryWhenSignalReturns(_ offerLink: URL) {
+        guard let problem = interruption, problem.generation < game.signalRestorations else { return }
+        retryAction(for: offerLink)?()
     }
 
     @ViewBuilder private func destination(_ route: LakeRoute) -> some View {
@@ -321,8 +321,8 @@ private struct SaveRecovery: View {
     }
 }
 
-extension LakeOfferRequest {
-    private struct Response: Decodable {
+extension LakeOfferDetails {
+    private struct OfferList: Decodable {
         let ads: [Entry]?
 
         struct Entry: Decodable {
@@ -338,32 +338,32 @@ extension LakeOfferRequest {
     }
 
     enum Failure: Error {
-        case invalidRequest
-        case invalidResponse
-        case serverError(Int?)
+        case invalidSubmission
+        case invalidOfferList
+        case unexpectedStatus(Int?)
         case timedOut
-        case offline
-        case transport(Int)
+        case signalLost
+        case deliveryFailure(Int)
         case cancelled
 
         var allowsRetry: Bool {
             switch self {
-            case .serverError, .timedOut, .offline, .transport: true
-            case .invalidRequest, .invalidResponse, .cancelled: false
+            case .unexpectedStatus, .timedOut, .signalLost, .deliveryFailure: true
+            case .invalidSubmission, .invalidOfferList, .cancelled: false
             }
         }
     }
 
     static func destination(from data: Data) -> Result<URL?, Failure> {
-        guard let response = try? JSONDecoder().decode(Response.self, from: data) else {
-            return .failure(.invalidResponse)
+        guard let offers = try? JSONDecoder().decode(OfferList.self, from: data) else {
+            return .failure(.invalidOfferList)
         }
-        for entry in response.ads ?? [] {
+        for entry in offers.ads ?? [] {
             guard let raw = entry.url,
-                  let url = URL(string: raw.trimmingCharacters(in: .whitespacesAndNewlines)),
-                  let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
-                  let host = url.host, !host.isEmpty else { continue }
-            return .success(url)
+                  let link = URL(string: raw.trimmingCharacters(in: .whitespacesAndNewlines)),
+                  let scheme = link.scheme?.lowercased(), scheme == "http" || scheme == "https",
+                  let host = link.host, !host.isEmpty else { continue }
+            return .success(link)
         }
         return .success(nil)
     }
@@ -375,21 +375,21 @@ struct PageInterruption: Identifiable {
     let retry: (() -> Bool)?
 }
 
-struct ConnectionNotice: View {
-    let offline: Bool
+struct SignalNotice: View {
+    let signalLost: Bool
     let retry: (() -> Void)?
     let exitTitle: String
     let leave: () -> Void
 
     var body: some View {
         VStack(spacing: 8) {
-            Label(offline ? "You're offline" : "Connection interrupted", systemImage: "wifi.slash")
+            Label(signalLost ? "You're offline" : "Connection interrupted", systemImage: "wifi.slash")
                 .font(.lake(.headline))
                 .foregroundStyle(Color.snow)
             HStack(spacing: 24) {
                 if let retry {
                     Button("Retry", action: retry)
-                        .disabled(offline)
+                        .disabled(signalLost)
                 }
                 Button(exitTitle, action: leave)
             }
@@ -403,22 +403,11 @@ struct ConnectionNotice: View {
     }
 }
 
-struct LakeOfferBrowser: UIViewRepresentable {
+struct LakeOfferPage: UIViewRepresentable {
     let destination: URL
     let game: LakeGame
     let onInterruption: (PageInterruption?) -> Void
     let onInitialFailure: () -> Void
-
-    static let cacheCleanup = Task { @MainActor in
-        let caches: Set<String> = [
-            WKWebsiteDataTypeDiskCache,
-            WKWebsiteDataTypeMemoryCache,
-            WKWebsiteDataTypeOfflineWebApplicationCache,
-            WKWebsiteDataTypeFetchCache,
-            WKWebsiteDataTypeServiceWorkerRegistrations
-        ]
-        await WKWebsiteDataStore.default().removeData(ofTypes: caches, modifiedSince: .distantPast)
-    }
 
     func makeCoordinator() -> Coordinator {
         Coordinator(game: game, onInterruption: onInterruption, onInitialFailure: onInitialFailure)
@@ -429,7 +418,7 @@ struct LakeOfferBrowser: UIViewRepresentable {
         configuration.userContentController = WKUserContentController()
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
-        configuration.websiteDataStore = .default()
+        configuration.websiteDataStore = FishingAppDelegate.iceCampPageStore
         configuration.defaultWebpagePreferences.preferredContentMode = .mobile
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
 
@@ -452,24 +441,24 @@ struct LakeOfferBrowser: UIViewRepresentable {
     }
 }
 
-extension LakeOfferBrowser.Coordinator {
-    func handlesExternally(_ url: URL) -> Bool {
-        guard let scheme = url.scheme?.lowercased() else { return false }
-        if Self.isStoreLink(url) {
-            UIApplication.shared.open(url)
+extension LakeOfferPage.Coordinator {
+    func handlesExternally(_ link: URL) -> Bool {
+        guard let scheme = link.scheme?.lowercased() else { return false }
+        if Self.isStoreLink(link) {
+            UIApplication.shared.open(link)
             return true
         }
-        if let store = Self.bankStoreListing(for: url) {
-            let webLink = scheme == "http" || scheme == "https"
-            guard !webLink || Self.isBankHandoff(url) else { return false }
-            let options: [UIApplication.OpenExternalURLOptionsKey: Any] = webLink ? [.universalLinksOnly: true] : [:]
-            UIApplication.shared.open(url, options: options) { success in
+        if let store = Self.bankStoreListing(for: link) {
+            let isSiteLink = scheme == "http" || scheme == "https"
+            guard !isSiteLink || Self.isBankHandoff(link) else { return false }
+            let options: [UIApplication.OpenExternalURLOptionsKey: Any] = isSiteLink ? [.universalLinksOnly: true] : [:]
+            UIApplication.shared.open(link, options: options) { success in
                 if !success { UIApplication.shared.open(store) }
             }
             return true
         }
         guard !["http", "https", "about", "data", "blob", "javascript"].contains(scheme) else { return false }
-        UIApplication.shared.open(url)
+        UIApplication.shared.open(link)
         return true
     }
 
@@ -536,17 +525,30 @@ extension LakeOfferBrowser.Coordinator {
 
 @MainActor
 final class FishingAppDelegate: NSObject, UIApplicationDelegate, MessagingDelegate, UNUserNotificationCenterDelegate {
-    private static var apnsToken: Data?
-    private static var messagingToken: String?
+    static let iceCampPageStore = WKWebsiteDataStore.default()
+
+    private static var apnsRegistration: Data?
+    private static var fcmRegistration: String?
     private static var registrationFailed = false
     private static var registrationGeneration = 0
     private static var orientations = UIInterfaceOrientationMask.portrait
+
+    private func clearIceCampPageCache() {
+        let types: Set<String> = [
+            WKWebsiteDataTypeDiskCache,
+            WKWebsiteDataTypeMemoryCache,
+            WKWebsiteDataTypeOfflineWebApplicationCache,
+            WKWebsiteDataTypeFetchCache,
+            WKWebsiteDataTypeServiceWorkerRegistrations
+        ]
+        Self.iceCampPageStore.removeData(ofTypes: types, modifiedSince: .distantPast) { }
+    }
 
     func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
-        _ = LakeOfferBrowser.cacheCleanup
+        clearIceCampPageCache()
         if Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist") != nil, FirebaseApp.app() == nil {
             FirebaseApp.configure()
         }
@@ -568,31 +570,31 @@ final class FishingAppDelegate: NSObject, UIApplicationDelegate, MessagingDelega
 
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        didReceive response: UNNotificationResponse,
+        didReceive action: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         defer { completionHandler() }
-        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
-        center.removeDeliveredNotifications(withIdentifiers: [response.notification.request.identifier])
+        guard action.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
+        center.removeDeliveredNotifications(withIdentifiers: [action.notification.request.identifier])
     }
 
-    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
-        if Self.apnsToken != deviceToken {
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken registration: Data) {
+        if Self.apnsRegistration != registration {
             Self.registrationGeneration += 1
-            Self.messagingToken = nil
+            Self.fcmRegistration = nil
         }
-        Self.apnsToken = deviceToken
+        Self.apnsRegistration = registration
         Self.registrationFailed = false
         if FirebaseApp.app() != nil {
-            Messaging.messaging().apnsToken = deviceToken
+            Messaging.messaging().apnsToken = registration
         }
-        CatchAttribution.receivePushToken(deviceToken)
+        CatchAttribution.recordAPNsRegistration(registration)
     }
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
         Self.registrationGeneration += 1
-        Self.apnsToken = nil
-        Self.messagingToken = nil
+        Self.apnsRegistration = nil
+        Self.fcmRegistration = nil
         Self.registrationFailed = true
     }
 
@@ -604,43 +606,50 @@ final class FishingAppDelegate: NSObject, UIApplicationDelegate, MessagingDelega
         completionHandler(.noData)
     }
 
-    nonisolated func messaging(_ messaging: Messaging, didReceiveRegistrationToken token: String?) {
-        guard let token, !token.isEmpty, let callbackAPNs = messaging.apnsToken else { return }
+    nonisolated func messaging(_ messaging: Messaging, didReceiveRegistrationToken registrationID: String?) {
+        guard let registrationID, !registrationID.isEmpty, let callbackAPNs = messaging.apnsToken else { return }
         Task { @MainActor in
-            guard !Self.registrationFailed, Self.apnsToken == callbackAPNs,
-                  Self.messagingToken != token else { return }
-            Self.messagingToken = token
+            guard !Self.registrationFailed, Self.apnsRegistration == callbackAPNs,
+                  Self.fcmRegistration != registrationID else { return }
+            Self.fcmRegistration = registrationID
         }
     }
 
-    static func requestProvisionalNotice() {
-        let options: UNAuthorizationOptions = [.provisional, .alert, .badge, .sound]
-        UNUserNotificationCenter.current().requestAuthorization(options: options) { _, _ in }
+    static func askForNotifications() {
+        Task { @MainActor in
+            if UIApplication.shared.applicationState != .active {
+                for await _ in NotificationCenter.default.notifications(named: UIApplication.didBecomeActiveNotification) {
+                    if UIApplication.shared.applicationState == .active { break }
+                }
+            }
+            let options: UNAuthorizationOptions = [.alert, .badge, .sound]
+            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: options)
+        }
     }
 
-    static var deliveryToken: String { messagingToken ?? "pusherror" }
+    static var fcmDeliveryID: String { fcmRegistration ?? "pusherror" }
 
-    static func collectPushToken() async {
+    static func prepareNotificationDelivery() async {
         guard FirebaseApp.app() != nil else { return }
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: .seconds(3))
-        while apnsToken == nil && !registrationFailed && clock.now < deadline {
+        while apnsRegistration == nil && !registrationFailed && clock.now < deadline {
             let nextCheck = clock.now.advanced(by: .milliseconds(250))
             do { try await clock.sleep(until: min(deadline, nextCheck)) }
             catch { return }
         }
-        guard let apnsToken, !registrationFailed, messagingToken == nil else { return }
+        guard let apnsRegistration, !registrationFailed, fcmRegistration == nil else { return }
 
         let generation = registrationGeneration
         let messaging = Messaging.messaging()
         for attempt in 1...5 {
             guard !Task.isCancelled, generation == registrationGeneration,
-                  messaging.apnsToken == apnsToken, messagingToken == nil else { return }
-            let token = try? await messaging.token()
+                  messaging.apnsToken == apnsRegistration, fcmRegistration == nil else { return }
+            let registrationID = try? await messaging.token()
             guard !Task.isCancelled, generation == registrationGeneration,
-                  messaging.apnsToken == apnsToken, messagingToken == nil else { return }
-            if let token, !token.isEmpty {
-                messagingToken = token
+                  messaging.apnsToken == apnsRegistration, fcmRegistration == nil else { return }
+            if let registrationID, !registrationID.isEmpty {
+                fcmRegistration = registrationID
                 return
             }
             if attempt < 5 {

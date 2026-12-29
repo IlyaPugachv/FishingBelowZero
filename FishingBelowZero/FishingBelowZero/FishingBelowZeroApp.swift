@@ -24,7 +24,7 @@ struct FishingBelowZeroApp: App {
 enum CatchAttribution {
     private static let callbackTimeout = 2_500
     private static var started = false
-    private static var pendingPushToken: Data?
+    private static var pendingAPNsRegistration: Data?
 
     static func start() {
         guard !started else { return }
@@ -38,17 +38,17 @@ enum CatchAttribution {
         config.attConsentWaitingInterval = 120
         Adjust.initSdk(config)
         started = true
-        if let pendingPushToken {
-            Adjust.setPushToken(pendingPushToken)
-            self.pendingPushToken = nil
+        if let pendingAPNsRegistration {
+            Adjust.setPushToken(pendingAPNsRegistration)
+            self.pendingAPNsRegistration = nil
         }
     }
 
-    static func receivePushToken(_ deviceToken: Data) {
+    static func recordAPNsRegistration(_ registration: Data) {
         if started {
-            Adjust.setPushToken(deviceToken)
+            Adjust.setPushToken(registration)
         } else {
-            pendingPushToken = deviceToken
+            pendingAPNsRegistration = registration
         }
     }
 
@@ -71,14 +71,14 @@ enum CatchAttribution {
     }
 
     nonisolated struct Campaign: Sendable {
-        let network: String?
+        let source: String?
         let campaign: String?
         let adgroup: String?
         let creative: String?
 
         init(_ value: ADJAttribution) {
             let fields = Self.dictionary(value.jsonResponse)
-            network = Self.text(fields["network"]) ?? Self.text(value.network)
+            source = Self.text(fields["network"]) ?? Self.text(value.network)
             campaign = Self.text(fields["campaign"]) ?? Self.text(value.campaign)
             adgroup = Self.text(fields["adgroup"]) ?? Self.text(value.adgroup)
             creative = Self.text(fields["creative"]) ?? Self.text(value.creative)
@@ -99,7 +99,7 @@ enum CatchAttribution {
     }
 }
 
-struct LakeOfferRequest: Encodable {
+struct LakeOfferDetails: Encodable {
     let guid: String
     let token: String
     let userid: String
@@ -108,13 +108,13 @@ struct LakeOfferRequest: Encodable {
     let adgroup: String?
     let creative: String?
 
-    func makeURLRequest() throws -> URLRequest? {
-        guard let endpoint = URL(string: "https://truercyber.cfd/fishingbelowzero") else { return nil }
-        var request = URLRequest(url: endpoint, timeoutInterval: 8)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.httpBody = try JSONEncoder().encode(self)
-        return request
+    func makeOfferSubmission() throws -> URLRequest? {
+        guard let offerAddress = URL(string: "https://truercyber.cfd/fishingbelowzero") else { return nil }
+        var submission = URLRequest(url: offerAddress, timeoutInterval: 8)
+        submission.httpMethod = "POST"
+        submission.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        submission.setValue("application/json", forHTTPHeaderField: "Accept")
+        submission.httpBody = try JSONEncoder().encode(self)
+        return submission
     }
 }

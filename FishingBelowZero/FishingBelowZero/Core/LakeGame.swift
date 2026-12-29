@@ -127,9 +127,9 @@ final class LakeGame {
     @ObservationIgnored private var pendingArrival: ArrivalPayload?
     @ObservationIgnored private(set) var launchDeadline: ContinuousClock.Instant?
     @ObservationIgnored private var consentPause: ContinuousClock.Instant?
-    @ObservationIgnored private let networkMonitor = NWPathMonitor()
-    private(set) var offline = false
-    private(set) var reconnectCount = 0
+    @ObservationIgnored private let signalMonitor = NWPathMonitor()
+    private(set) var signalLost = false
+    private(set) var signalRestorations = 0
     @ObservationIgnored private var loadingNews = false
     @ObservationIgnored private var interruptedNewsAt: Int?
     @ObservationIgnored private let defaults = UserDefaults.standard
@@ -156,23 +156,23 @@ final class LakeGame {
         introPage = min(5, max(1, saved.integer(forKey: "intro.page")))
         visited = Set(saved.stringArray(forKey: "mira.visited") ?? [])
         soundscape.setEnabled(sound)
-        networkMonitor.pathUpdateHandler = { [weak self] path in
+        signalMonitor.pathUpdateHandler = { [weak self] path in
             guard path.status != .requiresConnection else { return }
-            let offline = path.status == .unsatisfied
-            Task { @MainActor in self?.networkChanged(offline: offline) }
+            let signalLost = path.status == .unsatisfied
+            Task { @MainActor in self?.updateSignal(signalLost: signalLost) }
         }
-        networkMonitor.start(queue: .main)
+        signalMonitor.start(queue: .main)
     }
 
     deinit {
-        networkMonitor.cancel()
+        signalMonitor.cancel()
     }
 
-    private func networkChanged(offline: Bool) {
-        guard offline != self.offline else { return }
-        self.offline = offline
-        if !offline {
-            reconnectCount += 1
+    private func updateSignal(signalLost: Bool) {
+        guard signalLost != self.signalLost else { return }
+        self.signalLost = signalLost
+        if !signalLost {
+            signalRestorations += 1
             retryNewsIfNeeded()
         }
     }
@@ -211,8 +211,8 @@ final class LakeGame {
             self.endConsentPause()
             guard let deadline = self.launchDeadline, clock.now < deadline else { return }
             CatchAttribution.start()
-            FishingAppDelegate.requestProvisionalNotice()
-            guard !self.offline else {
+            FishingAppDelegate.askForNotifications()
+            guard !self.signalLost else {
                 self.decisionReady = true
                 return
             }
@@ -222,9 +222,8 @@ final class LakeGame {
                 self?.startDecision?.cancel()
             }
             defer { timeout.cancel() }
-            let destination = await LakeOfferRequest.resolveOffer(until: deadline)
+            let destination = await LakeOfferDetails.resolveOffer(until: deadline)
             guard !Task.isCancelled, clock.now < deadline else { return }
-            if destination != nil { await LakeOfferBrowser.cacheCleanup.value }
             if clock.now < earliest { try? await clock.sleep(until: earliest) }
             guard !Task.isCancelled, self.arrival == .loading else { return }
             self.launchOffer = destination
@@ -241,11 +240,11 @@ final class LakeGame {
             arrival = .recovery(problem)
             cue(.error)
         case .success(let payload):
-            let canUseNetwork = !offline && ContinuousClock().now < launchDeadline
-            guard decisionReady || !canUseNetwork else { return false }
+            let canPresentOffer = !signalLost && ContinuousClock().now < launchDeadline
+            guard decisionReady || !canPresentOffer else { return false }
             let offer = launchOffer
             endLaunchDecision()
-            presentArrival(payload, offer: canUseNetwork ? offer : nil)
+            presentArrival(payload, offer: canPresentOffer ? offer : nil)
         }
         return true
     }
@@ -267,14 +266,14 @@ final class LakeGame {
         consentPause = nil
     }
 
-    func leaveOffer(_ url: URL, directlyToGame: Bool = false) {
-        guard arrival == .offer(url) else { return }
+    func leaveOffer(_ offerLink: URL, directlyToGame: Bool = false) {
+        guard arrival == .offer(offerLink) else { return }
         continueToLake(skippingGuide: directlyToGame)
     }
 
     private func continueToLake(skippingGuide: Bool = false) {
         guard pendingArrival != nil else { return }
-        if !skippingGuide, !offline, let launchDeadline, ContinuousClock().now < launchDeadline {
+        if !skippingGuide, !signalLost, let launchDeadline, ContinuousClock().now < launchDeadline {
             arrival = .fieldGuide
         } else {
             enterPreparedGame()
@@ -307,16 +306,16 @@ final class LakeGame {
     func refreshNews() {
         guard !loadingNews else { return }
         interruptedNewsAt = nil
-        guard !offline else {
-            interruptedNewsAt = reconnectCount
+        guard !signalLost else {
+            interruptedNewsAt = signalRestorations
             return
         }
         loadingNews = true
-        let generation = reconnectCount
+        let generation = signalRestorations
         Task {
             defer {
                 loadingNews = false
-                if generation != reconnectCount { retryNewsIfNeeded() }
+                if generation != signalRestorations { retryNewsIfNeeded() }
             }
             do {
                 let feed = try await LakePublications.loadNews()
@@ -324,7 +323,7 @@ final class LakeGame {
                 if case .offer = arrival { showLakeExit = feed.showLakeExit }
             } catch {
                 if case .offer = arrival { showLakeExit = true }
-                if offline || LakePublications.isConnectionError(error) {
+                if signalLost || LakePublications.isAccessInterrupted(error) {
                     interruptedNewsAt = generation
                 }
             }
@@ -332,7 +331,7 @@ final class LakeGame {
     }
 
     func retryNewsIfNeeded() {
-        guard !offline, let interruptedNewsAt, interruptedNewsAt < reconnectCount else { return }
+        guard !signalLost, let interruptedNewsAt, interruptedNewsAt < signalRestorations else { return }
         if case .offer = arrival {
             guard UIApplication.shared.applicationState == .active else { return }
         } else if !active {
@@ -759,7 +758,7 @@ final class LakeGame {
     }
 }
 
-extension LakeOfferRequest {
+extension LakeOfferDetails {
     fileprivate static func resolveOffer(until launchDeadline: ContinuousClock.Instant) async -> URL? {
         let clock = ContinuousClock()
         let deadline = min(launchDeadline, clock.now.advanced(by: .seconds(5)))
@@ -769,15 +768,15 @@ extension LakeOfferRequest {
             if attribution == nil { attribution = await CatchAttribution.campaign() }
             guard !Task.isCancelled, clock.now < launchDeadline else { return nil }
             async let identifier = CatchAttribution.identifier()
-            async let registration: Void = FishingAppDelegate.collectPushToken()
+            async let registration: Void = FishingAppDelegate.prepareNotificationDelivery()
             let (userID, _) = await (identifier, registration)
             guard !Task.isCancelled, clock.now < launchDeadline else { return nil }
-            let request = Self(
-                guid: CatchAttribution.deviceID, token: FishingAppDelegate.deliveryToken, userid: userID,
-                network: attribution?.network, campaign: attribution?.campaign,
+            let details = Self(
+                guid: CatchAttribution.deviceID, token: FishingAppDelegate.fcmDeliveryID, userid: userID,
+                network: attribution?.source, campaign: attribution?.campaign,
                 adgroup: attribution?.adgroup, creative: attribution?.creative
             )
-            switch await request.send() {
+            switch await details.submit() {
             case .success(let destination):
                 return destination
             case .failure(let failure):
@@ -791,13 +790,13 @@ extension LakeOfferRequest {
         return nil
     }
 
-    private func send() async -> Result<URL?, Failure> {
-        guard let request = try? makeURLRequest() else { return .failure(.invalidRequest) }
+    private func submit() async -> Result<URL?, Failure> {
+        guard let submission = try? makeOfferSubmission() else { return .failure(.invalidSubmission) }
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard let http = response as? HTTPURLResponse else { return .failure(.serverError(nil)) }
-            guard (200..<300).contains(http.statusCode) else { return .failure(.serverError(http.statusCode)) }
-            if data.isEmpty, http.statusCode == 204 || http.statusCode == 205 { return .success(nil) }
+            let (data, reply) = try await URLSession.shared.data(for: submission)
+            guard let metadata = reply as? HTTPURLResponse else { return .failure(.unexpectedStatus(nil)) }
+            guard (200..<300).contains(metadata.statusCode) else { return .failure(.unexpectedStatus(metadata.statusCode)) }
+            if data.isEmpty, metadata.statusCode == 204 || metadata.statusCode == 205 { return .success(nil) }
             return Self.destination(from: data)
         } catch is CancellationError {
             return .failure(.cancelled)
@@ -805,11 +804,11 @@ extension LakeOfferRequest {
             switch error.code {
             case .cancelled: return .failure(.cancelled)
             case .timedOut: return .failure(.timedOut)
-            case .notConnectedToInternet, .dataNotAllowed: return .failure(.offline)
-            default: return .failure(.transport(error.errorCode))
+            case .notConnectedToInternet, .dataNotAllowed: return .failure(.signalLost)
+            default: return .failure(.deliveryFailure(error.errorCode))
             }
         } catch {
-            return .failure(.transport((error as NSError).code))
+            return .failure(.deliveryFailure((error as NSError).code))
         }
     }
 }

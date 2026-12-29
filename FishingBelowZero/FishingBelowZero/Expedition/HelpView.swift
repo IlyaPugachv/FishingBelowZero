@@ -176,13 +176,13 @@ struct LakeFieldGuide: View {
         ZStack {
             Color.deepIce.ignoresSafeArea()
             if let document, !closed {
-                FieldGuidePage(html: document, onReady: reveal, onFailure: finish)
+                FieldGuidePage(markup: document, onReady: reveal, onFailure: finish)
                     .ignoresSafeArea(.container)
                     .allowsHitTesting(ready)
                     .accessibilityHidden(!ready)
             }
             if interruptedAt != nil {
-                ConnectionNotice(offline: game.offline, retry: retry, exitTitle: "Close guide", leave: close)
+                SignalNotice(signalLost: game.signalLost, retry: retry, exitTitle: "Close guide", leave: close)
             } else if !ready {
                 ProgressView("Loading guide…")
                     .font(.lake(.headline))
@@ -212,40 +212,40 @@ struct LakeFieldGuide: View {
         .task(id: attempt) {
             guard !closed, document == nil, interruptedAt == nil else { return }
             if launchDeadline == nil, attempt == 0 { game.refreshNews() }
-            let generation = game.reconnectCount
+            let generation = game.signalRestorations
             let limit = launchDeadline ?? ContinuousClock().now.advanced(by: .seconds(10))
             guard ContinuousClock().now < limit else { return finish() }
-            guard !game.offline else { return connectionLost(generation) }
+            guard !game.signalLost else { return signalInterrupted(generation) }
             deadline = limit
             do {
-                let html = try await LakePublications.loadGuide()
+                let markup = try await LakePublications.loadGuide()
                 guard !Task.isCancelled, !closed, deadline == limit else { return }
-                guard ContinuousClock().now < limit else { return connectionLost(generation) }
-                guard let html else { return finish() }
-                document = html
+                guard ContinuousClock().now < limit else { return signalInterrupted(generation) }
+                guard let markup else { return finish() }
+                document = markup
             } catch {
                 guard !Task.isCancelled, !closed, deadline == limit else { return }
-                if game.offline || LakePublications.isConnectionError(error) {
-                    connectionLost(generation)
+                if game.signalLost || LakePublications.isAccessInterrupted(error) {
+                    signalInterrupted(generation)
                 } else {
                     finish()
                 }
             }
         }
-        .onChange(of: game.offline) {
-            if game.offline, !closed, document == nil, deadline != nil {
-                connectionLost(game.reconnectCount)
+        .onChange(of: game.signalLost) {
+            if game.signalLost, !closed, document == nil, deadline != nil {
+                signalInterrupted(game.signalRestorations)
             }
         }
-        .onChange(of: game.reconnectCount) { retryIfReconnected() }
-        .onChange(of: phase) { retryIfReconnected() }
+        .onChange(of: game.signalRestorations) { retryWhenSignalReturns() }
+        .onChange(of: phase) { retryWhenSignalReturns() }
         .task(id: deadline) { [deadline] in
             guard let deadline else { return }
             do { try await ContinuousClock().sleep(until: deadline) }
             catch { return }
             guard !Task.isCancelled, !closed, !ready, self.deadline == deadline else { return }
             if document == nil {
-                connectionLost(game.reconnectCount)
+                signalInterrupted(game.signalRestorations)
             } else {
                 finish()
             }
@@ -253,22 +253,22 @@ struct LakeFieldGuide: View {
         .onDisappear { closed = true }
     }
 
-    private func connectionLost(_ generation: Int) {
+    private func signalInterrupted(_ generation: Int) {
         guard !closed, interruptedAt == nil else { return }
         guard launchDeadline == nil else { return finish() }
         deadline = nil
         interruptedAt = generation
         attempt += 1
-        retryIfReconnected()
+        retryWhenSignalReturns()
     }
 
-    private func retryIfReconnected() {
-        guard let interruptedAt, interruptedAt < game.reconnectCount else { return }
+    private func retryWhenSignalReturns() {
+        guard let interruptedAt, interruptedAt < game.signalRestorations else { return }
         retry()
     }
 
     private func retry() {
-        guard interruptedAt != nil, !closed, !game.offline, phase == .active else { return }
+        guard interruptedAt != nil, !closed, !game.signalLost, phase == .active else { return }
         interruptedAt = nil
         attempt += 1
     }
@@ -300,7 +300,7 @@ struct LakeFieldGuide: View {
 }
 
 private struct FieldGuidePage: UIViewRepresentable {
-    let html: String
+    let markup: String
     let onReady: () -> Void
     let onFailure: () -> Void
 
@@ -310,7 +310,7 @@ private struct FieldGuidePage: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .nonPersistent()
+        configuration.websiteDataStore = FishingAppDelegate.iceCampPageStore
         configuration.defaultWebpagePreferences.allowsContentJavaScript = false
         let page = WKWebView(frame: .zero, configuration: configuration)
         page.navigationDelegate = context.coordinator
@@ -318,7 +318,7 @@ private struct FieldGuidePage: UIViewRepresentable {
         page.isOpaque = false
         page.backgroundColor = .clear
         page.underPageBackgroundColor = .clear
-        if page.loadHTMLString(html, baseURL: nil) == nil {
+        if page.loadHTMLString(markup, baseURL: nil) == nil {
             Task { @MainActor in onFailure() }
         }
         return page
@@ -343,7 +343,7 @@ private struct FieldGuidePage: UIViewRepresentable {
         }
 
         func webView(
-            _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+            _: WKWebView, decidePolicyFor action: WKNavigationAction,
             decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void
         ) {
             let local = action.targetFrame?.isMainFrame == true
@@ -352,20 +352,20 @@ private struct FieldGuidePage: UIViewRepresentable {
             if !local && !loaded { onFailure() }
         }
 
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        func webView(_: WKWebView, didFinish navigation: WKNavigation!) {
             loaded = true
             onReady()
         }
 
-        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        func webView(_: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
             onFailure()
         }
 
-        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        func webView(_: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
             onFailure()
         }
 
-        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        func webViewWebContentProcessDidTerminate(_: WKWebView) {
             onFailure()
         }
     }
@@ -374,7 +374,7 @@ private struct FieldGuidePage: UIViewRepresentable {
 nonisolated enum LakePublications {
     private static let slug = "fishing-below-zero"
 
-    static func isConnectionError(_ error: Error) -> Bool {
+    static func isAccessInterrupted(_ error: Error) -> Bool {
         guard let error = error as? URLError else { return false }
         switch error.code {
         case .notConnectedToInternet, .networkConnectionLost, .timedOut,
@@ -417,14 +417,14 @@ nonisolated enum LakePublications {
 
     private final class NoRedirects: NSObject, URLSessionTaskDelegate {
         func urlSession(
-            _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-            newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+            _: URLSession, task _: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse,
+            newRequest _: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
         ) {
             completionHandler(nil)
         }
     }
 
-    private static func makeSession() -> URLSession {
+    private static func makeReadingSession() -> URLSession {
         let config = URLSessionConfiguration.ephemeral
         config.httpShouldSetCookies = false
         config.httpCookieStorage = nil
@@ -456,17 +456,17 @@ nonisolated enum LakePublications {
     }
 
     @concurrent static func loadNews() async throws -> NewsFeed {
-        guard let url = URL(string: "https://api.npoint.io/3a433edaeec4307b1549") else {
+        guard let newsAddress = URL(string: "https://api.npoint.io/3a433edaeec4307b1549") else {
             throw URLError(.badURL)
         }
-        let session = makeSession()
+        let session = makeReadingSession()
         defer { session.invalidateAndCancel() }
-        let data = try await fetch(url, session: session, mime: "application/json", limit: 64_000)
+        let data = try await readPublication(newsAddress, session: session, expectedFormat: "application/json", limit: 64_000)
         return try JSONDecoder().decode(NewsFeed.self, from: data)
     }
 
     @concurrent static func loadGuide() async throws -> String? {
-        let session = makeSession()
+        let session = makeReadingSession()
         defer { session.invalidateAndCancel() }
         return try await withTaskCancellationHandler {
             try await load(using: session)
@@ -477,8 +477,8 @@ nonisolated enum LakePublications {
 
     private static func load(using session: URLSession) async throws -> String? {
         guard let index = URL(string: "https://ilyapugachv.github.io/game-guides/\(slug).json") else { return nil }
-        let json = try await fetch(index, session: session, mime: "application/json", limit: 512_000)
-        let entry = try JSONDecoder().decode(Manifest.self, from: json)
+        let manifestData = try await readPublication(index, session: session, expectedFormat: "application/json", limit: 512_000)
+        let entry = try JSONDecoder().decode(Manifest.self, from: manifestData)
         guard !entry.useReserve, entry.schema == 1, entry.slug == slug, entry.revision > 0, entry.content.isValid,
               let parts = URLComponents(url: entry.pageURL, resolvingAgainstBaseURL: false),
               parts.scheme == "https", let host = parts.host,
@@ -488,7 +488,7 @@ nonisolated enum LakePublications {
               parts.query == nil, parts.fragment == nil,
               ["", "/", "/guides/\(slug)"].contains(parts.percentEncodedPath) else { return nil }
 
-        let data = try await fetch(entry.pageURL, session: session, mime: "text/html", limit: 2_000_000)
+        let data = try await readPublication(entry.pageURL, session: session, expectedFormat: "text/html", limit: 2_000_000)
         guard var page = String(data: data, encoding: .utf8),
               let start = page.range(of: "<head>")?.upperBound,
               page.contains(#"name="game-guide" content="\#(slug)""#),
@@ -504,12 +504,12 @@ nonisolated enum LakePublications {
         return page
     }
 
-    private static func fetch(_ url: URL, session: URLSession, mime: String, limit: Int) async throws -> Data {
+    private static func readPublication(_ source: URL, session: URLSession, expectedFormat: String, limit: Int) async throws -> Data {
         try Task.checkCancellation()
-        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
-        let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200,
-              http.url == url, http.mimeType == mime
+        let lookup = URLRequest(url: source, cachePolicy: .reloadIgnoringLocalCacheData)
+        let (data, reply) = try await session.data(for: lookup)
+        guard let metadata = reply as? HTTPURLResponse, metadata.statusCode == 200,
+              metadata.url == source, metadata.mimeType == expectedFormat
         else { throw URLError(.badServerResponse) }
         guard data.count <= limit else { throw URLError(.dataLengthExceedsMaximum) }
         return data
