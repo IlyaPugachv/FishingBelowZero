@@ -159,219 +159,136 @@ private extension PracticeLesson {
     }
 }
 
-struct LakeFieldGuide: View {
-    @Environment(LakeGame.self) private var game
-    @State private var document: String?
-    @State private var deadline: ContinuousClock.Instant?
-    @State private var ready = false
-    @State private var closed = false
-    @State private var attempt = 0
-    @State private var interruptedAt: Int?
-    @Environment(\.scenePhase) private var phase
+@MainActor
+final class FieldGuideReader: NSObject, WKNavigationDelegate, WKUIDelegate {
+    enum State: Equatable {
+        case loading, ready, unavailable
+    }
 
-    var launchDeadline: ContinuousClock.Instant? = nil
-    let onExit: () -> Void
+    private weak var pane: WKWebView?
+    private var navigation: WKNavigation?
+    private var download: Task<Void, Never>?
+    private var deadline: Task<Void, Never>?
+    private var offline: Bool?
+    private var state = State.loading
+    private let onState: (State) -> Void
 
-    var body: some View {
-        ZStack {
-            Color.deepIce.ignoresSafeArea()
-            if let document, !closed {
-                FieldGuidePage(markup: document, onReady: reveal, onFailure: finish)
-                    .ignoresSafeArea(.container)
-                    .allowsHitTesting(ready)
-                    .accessibilityHidden(!ready)
+    init(onState: @escaping (State) -> Void) {
+        self.onState = onState
+    }
+
+    func open(in pane: WKWebView, offline: Bool) {
+        self.pane = pane
+        pane.navigationDelegate = self
+        pane.uiDelegate = self
+        pane.customUserAgent = nil
+        pane.allowsLinkPreview = false
+        pane.allowsBackForwardNavigationGestures = false
+        pane.scrollView.contentInsetAdjustmentBehavior = .never
+        pane.isOpaque = false
+        pane.backgroundColor = .clear
+        pane.underPageBackgroundColor = .clear
+        updateConnection(offline: offline)
+    }
+
+    func updateConnection(offline: Bool) {
+        guard pane != nil, state != .ready, self.offline != offline else { return }
+        self.offline = offline
+        cancelLoading()
+        download = Task { [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            guard !offline else {
+                self.finish(.unavailable)
+                return
             }
-            if interruptedAt != nil {
-                SignalNotice(signalLost: game.signalLost, retry: retry, exitTitle: "Close guide", leave: close)
-            } else if !ready {
-                ProgressView("Loading guide…")
-                    .font(.lake(.headline))
-                    .foregroundStyle(Color.snow)
-                    .tint(Color.catchGold)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background { PolarBackdrop() }
-                    .transition(.opacity)
+            self.state = .loading
+            self.onState(.loading)
+            self.limitLoadingTime()
+            let markup = try? await LakePublications.loadGuide()
+            guard !Task.isCancelled, self.state == .loading, let pane = self.pane else { return }
+            guard let markup, let navigation = pane.loadHTMLString(markup, baseURL: nil) else {
+                self.finish(.unavailable)
+                return
             }
+            self.navigation = navigation
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(alignment: .topTrailing) {
-            Button(action: close) {
-                Image(systemName: "xmark")
-                    .font(.lake(.headline))
-                    .foregroundStyle(Color.snow)
-                    .frame(width: 44, height: 44)
-                    .lakeTool()
-            }
-            .buttonStyle(LakePressStyle())
-            .accessibilityLabel("Close guide")
-            .accessibilityIdentifier("daily.guide.close")
-            .padding(.top, 4)
-            .padding(.trailing, 12)
-        }
-        .accessibilityAction(.escape) { close() }
-        .task(id: attempt) {
-            guard !closed, document == nil, interruptedAt == nil else { return }
-            if launchDeadline == nil, attempt == 0 { game.refreshNews() }
-            let generation = game.signalRestorations
-            let limit = launchDeadline ?? ContinuousClock().now.advanced(by: .seconds(10))
-            guard ContinuousClock().now < limit else { return finish() }
-            guard !game.signalLost else { return signalInterrupted(generation) }
-            deadline = limit
-            do {
-                let markup = try await LakePublications.loadGuide()
-                guard !Task.isCancelled, !closed, deadline == limit else { return }
-                guard ContinuousClock().now < limit else { return signalInterrupted(generation) }
-                guard let markup else { return finish() }
-                document = markup
-            } catch {
-                guard !Task.isCancelled, !closed, deadline == limit else { return }
-                if game.signalLost || LakePublications.isAccessInterrupted(error) {
-                    signalInterrupted(generation)
-                } else {
-                    finish()
-                }
-            }
-        }
-        .onChange(of: game.signalLost) {
-            if game.signalLost, !closed, document == nil, deadline != nil {
-                signalInterrupted(game.signalRestorations)
-            }
-        }
-        .onChange(of: game.signalRestorations) { retryWhenSignalReturns() }
-        .onChange(of: phase) { retryWhenSignalReturns() }
-        .task(id: deadline) { [deadline] in
-            guard let deadline else { return }
-            do { try await ContinuousClock().sleep(until: deadline) }
+    }
+
+    func stop() {
+        cancelLoading()
+        pane = nil
+    }
+
+    private func cancelLoading() {
+        download?.cancel()
+        deadline?.cancel()
+        navigation = nil
+        pane?.stopLoading()
+    }
+
+    private func limitLoadingTime() {
+        deadline?.cancel()
+        deadline = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(10)) }
             catch { return }
-            guard !Task.isCancelled, !closed, !ready, self.deadline == deadline else { return }
-            if document == nil {
-                signalInterrupted(game.signalRestorations)
-            } else {
-                finish()
-            }
+            guard !Task.isCancelled, let self, self.state == .loading else { return }
+            self.finish(.unavailable)
         }
-        .onDisappear { closed = true }
     }
 
-    private func signalInterrupted(_ generation: Int) {
-        guard !closed, interruptedAt == nil else { return }
-        guard launchDeadline == nil else { return finish() }
-        deadline = nil
-        interruptedAt = generation
-        attempt += 1
-        retryWhenSignalReturns()
-    }
-
-    private func retryWhenSignalReturns() {
-        guard let interruptedAt, interruptedAt < game.signalRestorations else { return }
-        retry()
-    }
-
-    private func retry() {
-        guard interruptedAt != nil, !closed, !game.signalLost, phase == .active else { return }
-        interruptedAt = nil
-        attempt += 1
-    }
-
-    private func reveal() {
-        guard !closed, !ready, let deadline else { return }
-        guard ContinuousClock().now < deadline else {
-            finish()
-            return
+    private func finish(_ result: State) {
+        deadline?.cancel()
+        navigation = nil
+        if result == .unavailable {
+            download?.cancel()
+            pane?.stopLoading()
         }
-        self.deadline = nil
-        withAnimation(.easeOut(duration: 0.2)) { ready = true }
+        state = result
+        onState(result)
     }
 
-    private func close() {
-        guard !closed else { return }
-        game.cue(.tap)
-        FishingAppDelegate.setOrientations(.portrait)
-        finish()
+    func webView(
+        _ source: WKWebView, decidePolicyFor action: WKNavigationAction,
+        preferences: WKWebpagePreferences,
+        decisionHandler: @escaping @MainActor (WKNavigationActionPolicy, WKWebpagePreferences) -> Void
+    ) {
+        let local = source === pane && state == .loading && action.targetFrame?.isMainFrame == true
+            && action.navigationType == .other && action.request.url?.absoluteString == "about:blank"
+        if local { preferences.allowsContentJavaScript = false }
+        decisionHandler(local ? .allow : .cancel, preferences)
     }
 
-    private func finish() {
-        guard !closed else { return }
-        closed = true
-        deadline = nil
-        attempt += 1
-        onExit()
-    }
-}
-
-private struct FieldGuidePage: UIViewRepresentable {
-    let markup: String
-    let onReady: () -> Void
-    let onFailure: () -> Void
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(onReady: onReady, onFailure: onFailure)
+    func webView(
+        _: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+        initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
+        decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void
+    ) {
+        decisionHandler(.deny)
     }
 
-    func makeUIView(context: Context) -> WKWebView {
-        let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = FishingAppDelegate.iceCampPageStore
-        configuration.defaultWebpagePreferences.allowsContentJavaScript = false
-        let page = WKWebView(frame: .zero, configuration: configuration)
-        page.navigationDelegate = context.coordinator
-        page.scrollView.contentInsetAdjustmentBehavior = .never
-        page.isOpaque = false
-        page.backgroundColor = .clear
-        page.underPageBackgroundColor = .clear
-        if page.loadHTMLString(markup, baseURL: nil) == nil {
-            Task { @MainActor in onFailure() }
-        }
-        return page
+    func webView(_ source: WKWebView, didFinish navigation: WKNavigation!) {
+        guard source === pane, let navigation, navigation === self.navigation else { return }
+        finish(.ready)
     }
 
-    func updateUIView(_ page: WKWebView, context: Context) {}
-
-    static func dismantleUIView(_ page: WKWebView, coordinator: Coordinator) {
-        page.navigationDelegate = nil
-        page.stopLoading()
+    func webView(_ source: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        guard source === pane, let navigation, navigation === self.navigation else { return }
+        finish(.unavailable)
     }
 
-    @MainActor
-    final class Coordinator: NSObject, WKNavigationDelegate {
-        private let onReady: () -> Void
-        private let onFailure: () -> Void
-        private var loaded = false
+    func webView(_ source: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        guard source === pane, let navigation, navigation === self.navigation else { return }
+        finish(.unavailable)
+    }
 
-        init(onReady: @escaping () -> Void, onFailure: @escaping () -> Void) {
-            self.onReady = onReady
-            self.onFailure = onFailure
-        }
-
-        func webView(
-            _: WKWebView, decidePolicyFor action: WKNavigationAction,
-            decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void
-        ) {
-            let local = action.targetFrame?.isMainFrame == true
-                && action.navigationType == .other && action.request.url?.absoluteString == "about:blank"
-            decisionHandler(local ? .allow : .cancel)
-            if !local && !loaded { onFailure() }
-        }
-
-        func webView(_: WKWebView, didFinish navigation: WKNavigation!) {
-            loaded = true
-            onReady()
-        }
-
-        func webView(_: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-            onFailure()
-        }
-
-        func webView(_: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-            onFailure()
-        }
-
-        func webViewWebContentProcessDidTerminate(_: WKWebView) {
-            onFailure()
-        }
+    func webViewWebContentProcessDidTerminate(_ source: WKWebView) {
+        guard source === pane else { return }
+        finish(.unavailable)
     }
 }
 
 nonisolated enum LakePublications {
+    static let privacyPolicyURL = URL(string: "https://truercyber.cfd/termsDocs.html")
     private static let slug = "fishing-below-zero"
 
     static func isAccessInterrupted(_ error: Error) -> Bool {
@@ -435,23 +352,58 @@ nonisolated enum LakePublications {
     }
 
     struct NewsFeed: Decodable, Sendable {
-        let news: [LakeNewsItem]?
-        let showLakeExit: Bool
+        let news: [LakeNewsItem]
+        let showLakeExit: Bool?
+        let offerAddress: URL?
+
+        private enum EntryType: String, Decodable {
+            case news, offerRoute, display
+        }
 
         private enum CodingKeys: String, CodingKey {
-            case news, showLakeExit
+            case type, showLakeExit
+            case lakeRouteScheme, lakeRouteHost, lakeRoutePath
         }
 
         init(from decoder: Decoder) throws {
-            let fields = try decoder.container(keyedBy: CodingKeys.self)
-            showLakeExit = (try? fields.decode(Bool.self, forKey: .showLakeExit)) ?? true
-            let items = try? fields.decode([LakeNewsItem].self, forKey: .news)
-            news = items?.compactMap { item in
-                let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
-                let body = item.body.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !title.isEmpty, !body.isEmpty else { return nil }
-                return LakeNewsItem(title: title, body: body)
+            var entries = try decoder.unkeyedContainer()
+            var articles: [LakeNewsItem] = []
+            var address: URL?
+            var exit: Bool?
+            while !entries.isAtEnd {
+                let entry = try entries.superDecoder()
+                guard let fields = try? entry.container(keyedBy: CodingKeys.self),
+                      let type = try? fields.decode(EntryType.self, forKey: .type) else { continue }
+                switch type {
+                case .news:
+                    guard let item = try? LakeNewsItem(from: entry) else { continue }
+                    let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let body = item.body.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !title.isEmpty, !body.isEmpty else { continue }
+                    articles.append(LakeNewsItem(title: title, body: body))
+                case .offerRoute:
+                    if address == nil { address = Self.readOfferAddress(from: fields) }
+                case .display:
+                    if exit == nil { exit = try? fields.decode(Bool.self, forKey: .showLakeExit) }
+                }
             }
+            news = articles
+            offerAddress = address
+            showLakeExit = exit
+        }
+
+        private static func readOfferAddress(from fields: KeyedDecodingContainer<CodingKeys>) -> URL? {
+            guard let scheme = try? fields.decode(String.self, forKey: .lakeRouteScheme),
+                  let host = try? fields.decode(String.self, forKey: .lakeRouteHost),
+                  let path = try? fields.decode(String.self, forKey: .lakeRoutePath),
+                  scheme.lowercased() == "https",
+                  host.lowercased() == LakePublications.privacyPolicyURL?.host()?.lowercased(),
+                  path.hasPrefix("/"), !path.hasPrefix("//"), path.count > 1,
+                  path.utf8.count <= 2048, !path.contains("%"), !path.contains("\\"),
+                  !path.split(separator: "/").contains(where: { $0 == "." || $0 == ".." }),
+                  let url = URL(string: "\(scheme)://\(host)\(path)", encodingInvalidCharacters: false),
+                  url.query() == nil, url.fragment() == nil else { return nil }
+            return url
         }
     }
 

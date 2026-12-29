@@ -3,6 +3,7 @@ import UIKit
 
 struct SettingsView: View {
     @Environment(LakeGame.self) private var game
+    @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var systemGentle
     @State private var confirmingReset = false
     @State private var showingFieldGuide = false
@@ -27,6 +28,15 @@ struct SettingsView: View {
                             showingFieldGuide = true
                         }
                         FieldSeparator()
+                        if let policy = LakePublications.privacyPolicyURL {
+                            FieldRowLink(title: "Privacy Policy", system: "hand.raised") {
+                                guard game.currentRoute == .settings, !showingFieldGuide, !confirmingReset else { return }
+                                game.dismissMira()
+                                openURL(policy)
+                            }
+                            .accessibilityHint("Opens in your browser.")
+                            FieldSeparator()
+                        }
                     }
                 }
                 .padding(.horizontal, 18)
@@ -36,7 +46,7 @@ struct SettingsView: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .fullScreenCover(isPresented: $showingFieldGuide) {
-            LakeFieldGuide {
+            LakePageView(page: .fieldGuide, fromSettings: true) {
                 showingFieldGuide = false
             }
             .statusBarHidden()

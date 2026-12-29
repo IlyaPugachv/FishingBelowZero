@@ -11,18 +11,17 @@ struct ContentView: View {
     @Environment(LakeGame.self) private var game
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var interruption: PageInterruption?
 
     private var orientations: UIInterfaceOrientationMask {
         switch game.arrival {
-        case .offer: .all
-        case .fieldGuide: .allButUpsideDown
+        case .page(.offer): .all
+        case .page(.fieldGuide): .allButUpsideDown
         default: .portrait
         }
     }
 
     private var gamePhase: ScenePhase {
-        if case .offer = game.arrival { return .inactive }
+        if case .page(.offer) = game.arrival { return .inactive }
         return phase
     }
 
@@ -66,50 +65,8 @@ struct ContentView: View {
         switch game.arrival {
         case .loading:
             ArrivalView()
-        case .offer(let offerLink):
-            ZStack {
-                Color.black.ignoresSafeArea()
-                LakeOfferPage(destination: offerLink, game: game, onInterruption: { problem in
-                    guard game.arrival == .offer(offerLink) else { return }
-                    interruption = problem
-                }) {
-                    game.leaveOffer(offerLink)
-                }
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if game.signalLost || interruption != nil {
-                    SignalNotice(signalLost: game.signalLost, retry: retryAction(for: offerLink),
-                                 exitTitle: game.signalLost ? "Play offline" : "Back to game") {
-                        game.leaveOffer(offerLink, directlyToGame: true)
-                    }
-                }
-            }
-            .onChange(of: game.signalRestorations) { retryWhenSignalReturns(offerLink) }
-            .onChange(of: phase) {
-                if phase == .active { game.retryNewsIfNeeded() }
-                retryWhenSignalReturns(offerLink)
-            }
-            .onChange(of: interruption?.id) { retryWhenSignalReturns(offerLink) }
-            .onDisappear { interruption = nil }
-            .overlay(alignment: .topLeading) {
-                if game.showLakeExit == true {
-                    Button { closeOffer(offerLink) } label: {
-                        Image(systemName: "xmark")
-                            .font(.lake(.headline))
-                            .foregroundStyle(Color.snow)
-                            .frame(width: 44, height: 44)
-                            .lakeTool()
-                    }
-                    .buttonStyle(LakePressStyle())
-                    .accessibilityLabel("Close offer")
-                    .padding(.top, 4)
-                    .padding(.leading, 12)
-                }
-            }
-            .accessibilityAction(.escape) { closeOffer(offerLink) }
-            .preferredColorScheme(.light)
-        case .fieldGuide:
-            LakeFieldGuide(launchDeadline: game.launchDeadline, onExit: game.leaveFieldGuide)
+        case .page(let page):
+            LakePageView(page: page, onExit: game.leavePage)
         case .recovery(let problem):
             ArrivalRecovery(problem: problem)
         case .welcome:
@@ -128,26 +85,6 @@ struct ContentView: View {
                 }
             }
         }
-    }
-
-    private func closeOffer(_ offerLink: URL) {
-        guard game.arrival == .offer(offerLink) else { return }
-        game.cue(.tap)
-        game.leaveOffer(offerLink, directlyToGame: true)
-    }
-
-    private func retryAction(for offerLink: URL) -> (() -> Void)? {
-        guard let problem = interruption, let retry = problem.retry else { return nil }
-        return {
-            guard interruption?.id == problem.id, game.arrival == .offer(offerLink),
-                  phase == .active, !game.signalLost, retry() else { return }
-            interruption = nil
-        }
-    }
-
-    private func retryWhenSignalReturns(_ offerLink: URL) {
-        guard let problem = interruption, problem.generation < game.signalRestorations else { return }
-        retryAction(for: offerLink)?()
     }
 
     @ViewBuilder private func destination(_ route: LakeRoute) -> some View {
@@ -375,42 +312,127 @@ struct PageInterruption: Identifiable {
     let retry: (() -> Bool)?
 }
 
-struct SignalNotice: View {
-    let signalLost: Bool
-    let retry: (() -> Void)?
-    let exitTitle: String
-    let leave: () -> Void
+struct LakePageView: View {
+    @Environment(LakeGame.self) private var game
+    @Environment(\.scenePhase) private var phase
+    @State private var interruption: PageInterruption?
+    @State private var guideState = FieldGuideReader.State.loading
+    @State private var closed = false
+
+    let page: LakePage
+    var fromSettings = false
+    let onExit: () -> Void
+
+    private var isGuide: Bool { page == .fieldGuide }
 
     var body: some View {
-        VStack(spacing: 8) {
-            Label(signalLost ? "You're offline" : "Connection interrupted", systemImage: "wifi.slash")
-                .font(.lake(.headline))
-                .foregroundStyle(Color.snow)
-            HStack(spacing: 24) {
-                if let retry {
-                    Button("Retry", action: retry)
-                        .disabled(signalLost)
+        VStack(spacing: 0) {
+            ZStack {
+                LakePageSurface(page: page, game: game, signalLost: game.signalLost,
+                                onInterruption: { interruption = $0 },
+                                onGuideState: { guideState = $0 })
+                    .ignoresSafeArea(.container, edges: isGuide ? .all : [])
+                    .allowsHitTesting(!isGuide || guideState == .ready)
+                    .accessibilityHidden(isGuide && guideState != .ready)
+                if isGuide && guideState != .ready {
+                    VStack(spacing: 10) {
+                        if guideState == .loading {
+                            ProgressView("Loading guide…")
+                                .tint(Color.catchGold)
+                        } else {
+                            Text("Field Guide unavailable")
+                        }
+                    }
+                    .font(.lake(.headline))
+                    .foregroundStyle(Color.snow)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background { PolarBackdrop().ignoresSafeArea() }
                 }
-                Button(exitTitle, action: leave)
             }
-            .font(.lake(.body))
-            .buttonStyle(.bordered)
-            .tint(Color.catchGold)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if !isGuide && (game.signalLost || interruption != nil) {
+                Label(game.signalLost ? "You're offline" : "Connection interrupted", systemImage: "wifi.slash")
+                    .font(.lake(.headline))
+                    .foregroundStyle(Color.snow)
+                    .padding(12)
+                    .frame(maxWidth: .infinity)
+                    .background(Color.deepIce)
+            }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity)
-        .background(Color.deepIce)
+        .background((isGuide ? Color.deepIce : Color.black).ignoresSafeArea())
+        .overlay(alignment: .topLeading) {
+            if game.showLakeExit {
+                Button(action: close) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 26, height: 26)
+                        .background(Color.black.opacity(0.52), in: Circle())
+                        .padding(5)
+                        .frame(width: 44, height: 44, alignment: .topLeading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isGuide ? "Close guide" : "Close offer")
+                .accessibilityIdentifier(isGuide ? "daily.guide.close" : "offer.close")
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if isGuide, let policy = LakePublications.privacyPolicyURL {
+                Link(destination: policy) {
+                    Label("Privacy Policy", systemImage: "hand.raised")
+                        .font(.lake(.caption, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Color.black.opacity(0.65), in: Capsule())
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens in your browser.")
+                .padding(.trailing, 8)
+            }
+        }
+        .interactiveDismissDisabled()
+        .preferredColorScheme(isGuide ? nil : .light)
+        .task {
+            if fromSettings { game.refreshNews() }
+        }
+        .onChange(of: game.signalRestorations) { retryWhenSignalReturns() }
+        .onChange(of: phase) {
+            if phase == .active { game.retryNewsIfNeeded() }
+            retryWhenSignalReturns()
+        }
+        .onChange(of: interruption?.id) { retryWhenSignalReturns() }
+        .onChange(of: page) { interruption = nil }
+    }
+
+    private func close() {
+        guard game.showLakeExit, !closed else { return }
+        closed = true
+        game.cue(.tap)
+        if fromSettings { FishingAppDelegate.setOrientations(.portrait) }
+        onExit()
+    }
+
+    private func retryWhenSignalReturns() {
+        guard !isGuide, !closed, game.arrival == .page(page),
+              phase == .active, !game.signalLost, let problem = interruption,
+              problem.generation < game.signalRestorations, problem.retry?() == true else { return }
+        interruption = nil
     }
 }
 
-struct LakeOfferPage: UIViewRepresentable {
-    let destination: URL
+struct LakePageSurface: UIViewRepresentable {
+    let page: LakePage
     let game: LakeGame
+    let signalLost: Bool
     let onInterruption: (PageInterruption?) -> Void
-    let onInitialFailure: () -> Void
+    let onGuideState: (FieldGuideReader.State) -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(game: game, onInterruption: onInterruption, onInitialFailure: onInitialFailure)
+        Coordinator(game: game, onInterruption: onInterruption, onGuideState: onGuideState)
     }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -420,20 +442,15 @@ struct LakeOfferPage: UIViewRepresentable {
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.websiteDataStore = FishingAppDelegate.iceCampPageStore
         configuration.defaultWebpagePreferences.preferredContentMode = .mobile
-        configuration.defaultWebpagePreferences.allowsContentJavaScript = true
+        configuration.defaultWebpagePreferences.allowsContentJavaScript = page != .fieldGuide
 
         let pane = WKWebView(frame: .zero, configuration: configuration)
-        pane.allowsLinkPreview = true
-        pane.scrollView.bounces = true
-        pane.scrollView.isScrollEnabled = true
-        pane.allowsBackForwardNavigationGestures = true
-
-        context.coordinator.attach(pane, destination: destination)
+        context.coordinator.attach(pane, page: page, offline: signalLost)
         return pane
     }
 
     func updateUIView(_ pane: WKWebView, context: Context) {
-        context.coordinator.updateDestination(destination)
+        context.coordinator.update(page: page, offline: signalLost)
     }
 
     static func dismantleUIView(_ pane: WKWebView, coordinator: Coordinator) {
@@ -441,8 +458,8 @@ struct LakeOfferPage: UIViewRepresentable {
     }
 }
 
-extension LakeOfferPage.Coordinator {
-    func handlesExternally(_ link: URL) -> Bool {
+extension LakePageSurface.Coordinator {
+    func handlesExternally(_ link: URL, from source: WKWebView) -> Bool {
         guard let scheme = link.scheme?.lowercased() else { return false }
         if Self.isStoreLink(link) {
             UIApplication.shared.open(link)
@@ -452,8 +469,9 @@ extension LakeOfferPage.Coordinator {
             let isSiteLink = scheme == "http" || scheme == "https"
             guard !isSiteLink || Self.isBankHandoff(link) else { return false }
             let options: [UIApplication.OpenExternalURLOptionsKey: Any] = isSiteLink ? [.universalLinksOnly: true] : [:]
-            UIApplication.shared.open(link, options: options) { success in
-                if !success { UIApplication.shared.open(store) }
+            UIApplication.shared.open(link, options: options) { [weak self, weak source] success in
+                guard !success, let self, let source, self.isOfferPage(source) else { return }
+                UIApplication.shared.open(store)
             }
             return true
         }

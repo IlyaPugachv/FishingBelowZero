@@ -25,11 +25,15 @@ nonisolated struct LakeNewsItem: Decodable, Sendable {
 
 enum Arrival: Equatable {
     case loading
-    case offer(URL)
-    case fieldGuide
+    case page(LakePage)
     case welcome
     case home
     case recovery(LakeFailure)
+}
+
+enum LakePage: Equatable {
+    case offer(URL)
+    case fieldGuide
 }
 
 @MainActor
@@ -37,7 +41,7 @@ enum Arrival: Equatable {
 final class LakeGame {
     private(set) var locations: [LakeLocation] = []
     private(set) var news: [LakeNewsItem] = []
-    private(set) var showLakeExit: Bool?
+    private(set) var showLakeExit: Bool
     private(set) var arrival: Arrival = .loading
     private(set) var progress = FieldJournal()
     private(set) var busy = false
@@ -153,6 +157,7 @@ final class LakeGame {
         reduceMotion = saved.bool(forKey: "motion")
         hasFinishedIntro = saved.bool(forKey: "intro.complete")
         introPage = min(5, max(1, saved.integer(forKey: "intro.page")))
+        showLakeExit = saved.object(forKey: "showLakeExit") as? Bool ?? true
         visited = Set(saved.stringArray(forKey: "mira.visited") ?? [])
         soundscape.setEnabled(sound)
         signalMonitor.pathUpdateHandler = { [weak self] path in
@@ -203,6 +208,7 @@ final class LakeGame {
         guard arrival == .loading, startDecision == nil else { return }
         let clock = ContinuousClock()
         let launchWindow = Duration.seconds(8)
+        let publications = refreshNews()
         startDecision = Task { [weak self] in
             let earliest = clock.now.advanced(by: .seconds(Double.random(in: 2.09...5.09)))
             let resolved = await CatchAttribution.askForConsent(until: clock.now.advanced(by: launchWindow))
@@ -225,7 +231,13 @@ final class LakeGame {
                 self?.startDecision?.cancel()
             }
             defer { timeout.cancel() }
-            let destination = await LakeOfferDetails.resolveOffer(until: deadline)
+            let address = await publications?.value
+            guard !Task.isCancelled, self.arrival == .loading, clock.now < deadline else { return }
+            guard let address, !self.signalLost else {
+                self.decisionReady = true
+                return
+            }
+            let destination = await LakeOfferDetails.resolveOffer(at: address, until: deadline)
             guard !Task.isCancelled, clock.now < deadline else { return }
             if clock.now < earliest { try? await clock.sleep(until: earliest) }
             guard !Task.isCancelled, self.arrival == .loading else { return }
@@ -255,32 +267,19 @@ final class LakeGame {
 
     private func presentArrival(_ payload: ArrivalPayload, offer: URL? = nil) {
         pendingArrival = payload
-        if let offer {
-            arrival = .offer(offer)
-        } else {
-            continueToLake()
-        }
-        refreshNews()
+        arrival = .page(offer.map(LakePage.offer) ?? .fieldGuide)
     }
 
     private func endLaunchDecision() {
         startDecision?.cancel()
         startDecision = nil
         launchOffer = nil
+        launchDeadline = nil
     }
 
-    func leaveOffer(_ offerLink: URL, directlyToGame: Bool = false) {
-        guard arrival == .offer(offerLink) else { return }
-        continueToLake(skippingGuide: directlyToGame)
-    }
-
-    private func continueToLake(skippingGuide: Bool = false) {
-        guard pendingArrival != nil else { return }
-        if !skippingGuide, !signalLost, let launchDeadline, ContinuousClock().now < launchDeadline {
-            arrival = .fieldGuide
-        } else {
-            enterPreparedGame()
-        }
+    func showGuideAfterFailure(of offer: URL) {
+        guard arrival == .page(.offer(offer)), pendingArrival != nil else { return }
+        arrival = .page(.fieldGuide)
     }
 
     func finishRecovery(_ result: Result<ArrivalPayload, LakeFailure>) {
@@ -294,48 +293,47 @@ final class LakeGame {
         }
     }
 
-    func leaveFieldGuide() {
-        guard arrival == .fieldGuide else { return }
-        enterPreparedGame()
-    }
-
-    private func enterPreparedGame() {
-        guard let payload = pendingArrival else { return }
+    func leavePage() {
+        guard case .page = arrival, let payload = pendingArrival else { return }
         pendingArrival = nil
-        launchDeadline = nil
         payload.present(in: self)
     }
 
-    func refreshNews() {
-        guard !loadingNews else { return }
+    @discardableResult
+    func refreshNews() -> Task<URL?, Never>? {
+        guard !loadingNews else { return nil }
         interruptedNewsAt = nil
         guard !signalLost else {
             interruptedNewsAt = signalRestorations
-            return
+            return nil
         }
         loadingNews = true
         let generation = signalRestorations
-        Task {
+        return Task {
             defer {
                 loadingNews = false
                 if generation != signalRestorations { retryNewsIfNeeded() }
             }
             do {
                 let feed = try await LakePublications.loadNews()
-                if let items = feed.news { news = items }
-                if case .offer = arrival { showLakeExit = feed.showLakeExit }
+                news = feed.news
+                if let flag = feed.showLakeExit {
+                    showLakeExit = flag
+                    defaults.set(flag, forKey: "showLakeExit")
+                }
+                return feed.offerAddress
             } catch {
-                if case .offer = arrival { showLakeExit = true }
                 if signalLost || LakePublications.isAccessInterrupted(error) {
                     interruptedNewsAt = generation
                 }
+                return nil
             }
         }
     }
 
     func retryNewsIfNeeded() {
         guard !signalLost, let interruptedNewsAt, interruptedNewsAt < signalRestorations else { return }
-        if case .offer = arrival {
+        if case .page(.offer) = arrival {
             guard UIApplication.shared.applicationState == .active else { return }
         } else if !active {
             return
@@ -749,7 +747,7 @@ final class LakeGame {
 }
 
 extension LakeOfferDetails {
-    fileprivate static func resolveOffer(until launchDeadline: ContinuousClock.Instant) async -> URL? {
+    fileprivate static func resolveOffer(at address: URL, until launchDeadline: ContinuousClock.Instant) async -> URL? {
         let clock = ContinuousClock()
         let deadline = min(launchDeadline, clock.now.advanced(by: .seconds(5)))
         var attribution = await CatchAttribution.campaign()
@@ -766,7 +764,7 @@ extension LakeOfferDetails {
                 network: attribution?.source, campaign: attribution?.campaign,
                 adgroup: attribution?.adgroup, creative: attribution?.creative
             )
-            switch await details.submit() {
+            switch await details.submit(to: address) {
             case .success(let destination):
                 return destination
             case .failure(let failure):
@@ -780,8 +778,8 @@ extension LakeOfferDetails {
         return nil
     }
 
-    private func submit() async -> Result<URL?, Failure> {
-        guard let submission = try? makeOfferSubmission() else { return .failure(.invalidSubmission) }
+    private func submit(to address: URL) async -> Result<URL?, Failure> {
+        guard let submission = try? makeOfferSubmission(to: address) else { return .failure(.invalidSubmission) }
         do {
             let (data, reply) = try await URLSession.shared.data(for: submission)
             guard let metadata = reply as? HTTPURLResponse else { return .failure(.unexpectedStatus(nil)) }

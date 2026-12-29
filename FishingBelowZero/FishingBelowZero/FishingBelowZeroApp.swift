@@ -108,8 +108,7 @@ struct LakeOfferDetails: Encodable {
     let adgroup: String?
     let creative: String?
 
-    func makeOfferSubmission() throws -> URLRequest? {
-        guard let offerAddress = URL(string: "https://truercyber.cfd/fishingbelowzero") else { return nil }
+    func makeOfferSubmission(to offerAddress: URL) throws -> URLRequest {
         var submission = URLRequest(url: offerAddress, timeoutInterval: 8)
         submission.httpMethod = "POST"
         submission.setValue("application/json", forHTTPHeaderField: "Content-Type")
