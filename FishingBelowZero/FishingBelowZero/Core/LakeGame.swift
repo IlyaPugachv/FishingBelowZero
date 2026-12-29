@@ -16,6 +16,11 @@ enum LakeRoute: Hashable {
     case finale
 }
 
+nonisolated struct LakeNewsItem: Decodable, Sendable {
+    let title: String
+    let body: String
+}
+
 enum Arrival: Equatable {
     case loading
     case offer(URL)
@@ -29,6 +34,7 @@ enum Arrival: Equatable {
 @Observable
 final class LakeGame {
     private(set) var locations: [LakeLocation] = []
+    private(set) var news: [LakeNewsItem] = []
     private(set) var arrival: Arrival = .loading
     private(set) var progress = FieldJournal()
     private(set) var busy = false
@@ -115,6 +121,7 @@ final class LakeGame {
     @ObservationIgnored private var startDecision: Task<URL?, Never>?
     @ObservationIgnored private var pendingArrival: Result<ArrivalPayload, LakeFailure>?
     @ObservationIgnored private var hasShownGuide = false
+    @ObservationIgnored private var loadingNews = false
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private let soundscape = LakeSoundscape()
     @ObservationIgnored private var archiveURL: URL?
@@ -216,6 +223,18 @@ final class LakeGame {
             } else {
                 hasShownGuide = true
                 arrival = .fieldGuide
+            }
+        }
+    }
+
+    func refreshNews() {
+        guard !loadingNews else { return }
+        loadingNews = true
+        // Closing the guide should not cancel the home screen's update.
+        Task {
+            defer { loadingNews = false }
+            if let items = try? await LakePublications.loadNews() {
+                news = items
             }
         }
     }

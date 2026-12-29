@@ -1,9 +1,11 @@
 import SwiftUI
+import UIKit
 
 struct SettingsView: View {
     @Environment(LakeGame.self) private var game
     @Environment(\.accessibilityReduceMotion) private var systemGentle
     @State private var confirmingReset = false
+    @State private var showingFieldGuide = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -18,6 +20,11 @@ struct SettingsView: View {
                             game.open(.help)
                         }
                         FieldSeparator()
+                        FieldRowLink(title: "Field Guide", system: "globe") {
+                            game.dismissMira()
+                            showingFieldGuide = true
+                        }
+                        FieldSeparator()
                     }
                 }
                 .padding(.horizontal, 18)
@@ -25,6 +32,14 @@ struct SettingsView: View {
                 .padding(.bottom, 28)
             }
             .scrollBounceBehavior(.basedOnSize)
+        }
+        .fullScreenCover(isPresented: $showingFieldGuide) {
+            LakeFieldGuide {
+                showingFieldGuide = false
+            }
+            .statusBarHidden()
+            .onAppear { FishingAppDelegate.setOrientations(.allButUpsideDown) }
+            .onDisappear { FishingAppDelegate.setOrientations(.portrait) }
         }
         .alert("Reset progress?", isPresented: $confirmingReset) {
             Button("Cancel", role: .cancel) { game.cue(.tap) }

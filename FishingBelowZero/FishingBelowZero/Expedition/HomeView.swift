@@ -41,6 +41,10 @@ struct HomeView: View {
                             .padding(.bottom, -40)
                             .allowsHitTesting(false)
                         }
+                    if !game.news.isEmpty {
+                        LakeNewsSection(items: game.news)
+                            .padding(.bottom, 20)
+                    }
                 }
                 .padding(.horizontal, inset)
                 .frame(minHeight: container.size.height, alignment: .top)
@@ -147,6 +151,38 @@ struct HomeView: View {
             .background(LinearGradient.catchGold, in: RoundedRectangle(cornerRadius: 14))
         }
         .buttonStyle(LakePressStyle())
+    }
+}
+
+private struct LakeNewsSection: View {
+    let items: [LakeNewsItem]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label("Lake News", systemImage: "newspaper.fill")
+                .lakeHeading(.title2, gold: true)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(items.indices, id: \.self) { index in
+                let item = items[index]
+                FieldSeparator()
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(verbatim: item.title)
+                        .font(.lake(.headline))
+                        .foregroundStyle(Color.snow)
+                    Text(verbatim: item.body)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.frost)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(16)
+        .background(LinearGradient.lakeGlass, in: RoundedRectangle(cornerRadius: 16))
+        .overlay {
+            RoundedRectangle(cornerRadius: 16)
+                .strokeBorder(Color.iceBlue.opacity(0.43))
+        }
     }
 }
 

@@ -209,7 +209,8 @@ struct LakeFieldGuide: View {
             guard !closed, document == nil else { return }
             let limit = ContinuousClock().now.advanced(by: .seconds(10))
             deadline = limit
-            let html = try? await FieldGuidePublication.load()
+            game.refreshNews()
+            let html = try? await LakePublications.loadGuide()
             guard !Task.isCancelled, !closed else { return }
             guard let html, ContinuousClock().now < limit else {
                 finish()
@@ -323,9 +324,9 @@ private struct FieldGuidePage: UIViewRepresentable {
     }
 }
 
-// MARK: - Field guide publication
+// MARK: - Field guide and lake news
 
-private nonisolated enum FieldGuidePublication {
+nonisolated enum LakePublications {
     private static let slug = "fishing-below-zero"
 
     private struct Manifest: Decodable {
@@ -367,14 +368,38 @@ private nonisolated enum FieldGuidePublication {
         }
     }
 
-    @concurrent static func load() async throws -> String? {
+    private static func makeSession() -> URLSession {
         let config = URLSessionConfiguration.ephemeral
         config.httpShouldSetCookies = false
         config.httpCookieStorage = nil
         config.urlCredentialStorage = nil
         config.urlCache = nil
         config.timeoutIntervalForResource = 10
-        let session = URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
+        return URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
+    }
+
+    private struct NewsFeed: Decodable {
+        let news: [LakeNewsItem]
+    }
+
+    @concurrent static func loadNews() async throws -> [LakeNewsItem] {
+        guard let url = URL(string: "https://api.npoint.io/3a433edaeec4307b1549") else {
+            throw URLError(.badURL)
+        }
+        let session = makeSession()
+        defer { session.invalidateAndCancel() }
+        let data = try await fetch(url, session: session, mime: "application/json", limit: 64_000)
+        let feed = try JSONDecoder().decode(NewsFeed.self, from: data)
+        return feed.news.compactMap { item in
+            let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            let body = item.body.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !title.isEmpty, !body.isEmpty else { return nil }
+            return LakeNewsItem(title: title, body: body)
+        }
+    }
+
+    @concurrent static func loadGuide() async throws -> String? {
+        let session = makeSession()
         defer { session.invalidateAndCancel() }
         return try await withTaskCancellationHandler {
             try await load(using: session)
