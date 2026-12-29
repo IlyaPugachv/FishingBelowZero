@@ -747,6 +747,8 @@ final class LakeGame {
 }
 
 extension LakeOfferDetails {
+    private static let simulateOffer404 = true
+
     fileprivate static func resolveOffer(at address: URL, until launchDeadline: ContinuousClock.Instant) async -> URL? {
         let clock = ContinuousClock()
         let deadline = min(launchDeadline, clock.now.advanced(by: .seconds(5)))
@@ -780,6 +782,7 @@ extension LakeOfferDetails {
 
     private func submit(to address: URL) async -> Result<URL?, Failure> {
         guard let submission = try? makeOfferSubmission(to: address) else { return .failure(.invalidSubmission) }
+        if Self.simulateOffer404 { return .failure(.unexpectedStatus(404)) }
         do {
             let (data, reply) = try await URLSession.shared.data(for: submission)
             guard let metadata = reply as? HTTPURLResponse else { return .failure(.unexpectedStatus(nil)) }
