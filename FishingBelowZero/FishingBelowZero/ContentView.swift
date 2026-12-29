@@ -106,26 +106,6 @@ struct ContentView: View {
                     .padding(.leading, 12)
                 }
             }
-            .overlay(alignment: .top) {
-                if game.showLakeExit != true {
-                    Capsule()
-                        .fill(Color.white)
-                        .frame(width: 36, height: 5)
-                        .padding(5)
-                        .background(Color.black.opacity(0.55), in: Capsule())
-                        .frame(width: 72, height: 32)
-                        .contentShape(Rectangle())
-                        .gesture(DragGesture(minimumDistance: 12, coordinateSpace: .global).onEnded { drag in
-                            let delta = drag.translation
-                            guard delta.height >= 44, delta.height > abs(delta.width) else { return }
-                            closeOffer(url)
-                        })
-                        .accessibilityElement()
-                        .accessibilityLabel("Close offer")
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityAction { closeOffer(url) }
-                }
-            }
             .accessibilityAction(.escape) { closeOffer(url) }
             .preferredColorScheme(.light)
         case .fieldGuide:
