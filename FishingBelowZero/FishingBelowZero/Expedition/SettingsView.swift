@@ -1,14 +1,9 @@
-import Foundation
 import SwiftUI
 
 struct SettingsView: View {
     @Environment(LakeGame.self) private var game
     @Environment(\.accessibilityReduceMotion) private var systemGentle
     @State private var confirmingReset = false
-
-    private var version: String? {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -24,7 +19,6 @@ struct SettingsView: View {
                         }
                         FieldSeparator()
                     }
-                    footer
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 14)
@@ -114,18 +108,6 @@ struct SettingsView: View {
         .buttonStyle(LakePressStyle())
         .disabled(game.busy)
         .accessibilityHint("Review what will be cleared before resetting.")
-    }
-
-    private var footer: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("Progress stays on this iPhone.", systemImage: "lock.shield")
-            if let version {
-                Text("Version \(version)")
-                    .font(.caption.monospacedDigit())
-            }
-        }
-        .foregroundStyle(Color.frost)
-        .font(.subheadline)
     }
 }
 
