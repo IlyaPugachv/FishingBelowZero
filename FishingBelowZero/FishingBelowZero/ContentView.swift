@@ -1,10 +1,19 @@
 import SwiftUI
 import Accessibility
+import UIKit
 
 struct ContentView: View {
     @Environment(LakeGame.self) private var game
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var orientations: UIInterfaceOrientationMask {
+        switch game.arrival {
+        case .offer: .all
+        case .fieldGuide: .allButUpsideDown
+        default: .portrait
+        }
+    }
 
     var body: some View {
         ZStack {
@@ -29,6 +38,10 @@ struct ContentView: View {
         .animation(.easeOut(duration: 0.16), value: game.failure)
         .animation(.easeOut(duration: 0.2), value: game.notice)
         .animation(.easeOut(duration: 0.12), value: game.preparing)
+        .statusBarHidden()
+        .onChange(of: orientations, initial: true) { _, value in
+            FishingAppDelegate.setOrientations(value)
+        }
         .onChange(of: reduceMotion, initial: true) { _, value in
             game.motionLimited = value
         }
@@ -42,6 +55,16 @@ struct ContentView: View {
         switch game.arrival {
         case .loading:
             ArrivalView()
+        case .offer(let url):
+            ZStack {
+                Color.black.ignoresSafeArea()
+                LakeOfferBrowser(destination: url) {
+                    game.initialOfferFailed(url)
+                }
+            }
+            .preferredColorScheme(.light)
+        case .fieldGuide:
+            LakeFieldGuide(onExit: game.leaveFieldGuide)
         case .recovery(let problem):
             ArrivalRecovery(problem: problem)
         case .welcome:

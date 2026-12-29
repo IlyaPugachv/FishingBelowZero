@@ -17,6 +17,8 @@ enum LakeRoute: Hashable {
 
 enum Arrival: Equatable {
     case loading
+    case offer(URL)
+    case fieldGuide
     case welcome
     case home
     case recovery(LakeFailure)
@@ -109,6 +111,9 @@ final class LakeGame {
         arrival == .welcome || currentRoute == .tutorial
     }
 
+    @ObservationIgnored private var startDecision: Task<URL?, Never>?
+    @ObservationIgnored private var pendingArrival: Result<ArrivalPayload, LakeFailure>?
+    @ObservationIgnored private var hasShownGuide = false
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private let soundscape = LakeSoundscape()
     @ObservationIgnored private var archiveURL: URL?
@@ -156,6 +161,56 @@ final class LakeGame {
 
     func task(_ id: String) -> LakeTask? {
         location(id)?.tasks.first { $0.id == id }
+    }
+
+    func prepareArrival() -> Task<URL?, Never> {
+        if let startDecision { return startDecision }
+        let decision = Task { await LakeOfferRequest.destinationAtLaunch() }
+        startDecision = decision
+        return decision
+    }
+
+    func finishArrival(_ result: Result<ArrivalPayload, LakeFailure>, offer: URL?) {
+        guard arrival == .loading else { return }
+        pendingArrival = result
+        if let offer {
+            arrival = .offer(offer)
+        } else {
+            continueToLake()
+        }
+    }
+
+    func initialOfferFailed(_ url: URL) {
+        guard arrival == .offer(url) else { return }
+        continueToLake()
+    }
+
+    func retrySucceeded(_ payload: ArrivalPayload) {
+        guard case .recovery = arrival else { return }
+        pendingArrival = .success(payload)
+        continueToLake()
+    }
+
+    private func continueToLake() {
+        guard let result = pendingArrival else { return }
+        switch result {
+        case .failure(let problem):
+            pendingArrival = nil
+            launchFailure(problem)
+        case .success(let payload):
+            if hasShownGuide {
+                pendingArrival = nil
+                payload.present(in: self)
+            } else {
+                hasShownGuide = true
+                arrival = .fieldGuide
+            }
+        }
+    }
+
+    func leaveFieldGuide() {
+        guard arrival == .fieldGuide else { return }
+        continueToLake()
     }
 
     func launchFailure(_ problem: LakeFailure) {

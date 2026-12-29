@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import UIKit
 
-private nonisolated struct ArrivalPayload: Sendable {
+nonisolated struct ArrivalPayload: Sendable {
     let archive: LakeArchive
 
     static func prepare(resetInvalid: Bool) throws -> ArrivalPayload {
@@ -49,8 +49,9 @@ struct ArrivalView: View {
         LoadingArt(elapsed: elapsed, gentle: game.gentle, ready: response != nil)
             .ignoresSafeArea()
             .task {
+                _ = game.prepareArrival()
                 let next = await ArrivalPayload.read()
-                if !Task.isCancelled {
+                if !Task.isCancelled && response == nil {
                     exitTime = min(5.99, max(3.8, elapsed + 0.45))
                     response = next
                 }
@@ -62,16 +63,19 @@ struct ArrivalView: View {
                 while !Task.isCancelled && game.active {
                     let seconds = offset + ProcessInfo.processInfo.systemUptime - zero
                     elapsed = min(seconds, 5.99)
-                    switch response {
-                    case .success(let payload) where seconds >= exitTime:
-                        payload.present(in: game)
-                        return
-                    case .failure(let failure) where seconds >= 2.51:
-                        game.launchFailure(failure)
-                        return
-                    default:
-                        if seconds >= 5.99 {
-                            game.launchFailure(.late)
+                    if response == nil && seconds >= 5.99 {
+                        response = .failure(.late)
+                    }
+                    if let response {
+                        let minimum: TimeInterval
+                        switch response {
+                        case .success: minimum = exitTime
+                        case .failure: minimum = 2.51
+                        }
+                        if seconds >= minimum {
+                            let destination = await game.prepareArrival().value
+                            guard !Task.isCancelled, game.active else { return }
+                            game.finishArrival(response, offer: destination)
                             return
                         }
                     }
@@ -170,7 +174,7 @@ struct ArrivalRecovery: View {
             reading = false
             switch response {
             case .success(let payload):
-                payload.present(in: game)
+                game.retrySucceeded(payload)
             case .failure(let reason):
                 game.launchFailure(reason)
             }

@@ -26,8 +26,21 @@
     },
   ],
   "files": [
-    { "kind": "folder", "path": "FishingBelowZero", "target-membership": [ "FishingBelowZero" ] },
     {
+      "kind": "folder",
+      "path": "FishingBelowZero",
+      "target-membership": [
+        "FishingBelowZero",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "FishingBelowZero",
+          "exclusions": [
+            "Info.plist",
+          ],
+        },
+      ],
+    }, {
       "kind": "group",
       "name": "Products",
       "children": [
@@ -64,11 +77,15 @@
       "build-settings": {
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
         "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
+        "CODE_SIGN_ENTITLEMENTS": "FishingBelowZero/FishingBelowZero.entitlements",
         "CODE_SIGN_STYLE": "Manual",
         "CURRENT_PROJECT_VERSION": "1",
         "DEVELOPMENT_TEAM": "",
         "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "FishingBelowZero/Info.plist",
         "INFOPLIST_KEY_CFBundleDisplayName": "Fishing Below Zero",
+        "INFOPLIST_KEY_NSCameraUsageDescription": "Use the camera when you choose to share a photo on a page you open in Fishing Below Zero.",
+        "INFOPLIST_KEY_NSUserTrackingUsageDescription": "Allow your device identifier to be shared with our advertising partners to measure which campaigns led you to Fishing Below Zero.",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",
         "INFOPLIST_KEY_UILaunchStoryboardName": "LaunchScreen",
