@@ -1,4 +1,8 @@
 import SwiftUI
+import Foundation
+import UIKit
+import AppTrackingTransparency
+import AdSupport
 
 enum PracticeLesson: Int, CaseIterable {
     case compare = 1
@@ -264,5 +268,62 @@ private struct LessonProgress: View {
         .frame(height: 3)
         .animation(.easeInOut(duration: gentle ? 0.13 : 0.22), value: position)
         .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Tracking consent
+
+extension CatchAttribution {
+    private static var pendingConsent: Task<Void, Never>?
+
+    static var allowed: Bool {
+        ATTrackingManager.trackingAuthorizationStatus == .authorized
+    }
+
+    static func askForConsent() async {
+        if let pendingConsent {
+            await pendingConsent.value
+            return
+        }
+        let task = Task<Void, Never> {
+            do { try await resolveConsent() } catch { return }
+        }
+        pendingConsent = task
+        await task.value
+    }
+
+    private static func resolveConsent() async throws {
+        if ATTrackingManager.trackingAuthorizationStatus == .notDetermined {
+            guard let reason = Bundle.main.object(forInfoDictionaryKey: "NSUserTrackingUsageDescription") as? String,
+                  !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        }
+        while ATTrackingManager.trackingAuthorizationStatus == .notDetermined {
+            try await waitForForeground()
+            try await Task.sleep(for: .milliseconds(600))
+            try await waitForForeground()
+            guard ATTrackingManager.trackingAuthorizationStatus == .notDetermined else { break }
+            _ = await ATTrackingManager.requestTrackingAuthorization()
+        }
+        for _ in 0..<20 {
+            guard allowed, advertisingID == nil else { return }
+            try await Task.sleep(for: .milliseconds(150))
+        }
+    }
+
+    private static func waitForForeground() async throws {
+        while UIApplication.shared.applicationState != .active {
+            try await Task.sleep(for: .milliseconds(250))
+        }
+        try Task.checkCancellation()
+    }
+
+    private static var advertisingID: String? {
+        guard allowed else { return nil }
+        let value = ASIdentifierManager.shared().advertisingIdentifier.uuidString
+        return value == "00000000-0000-0000-0000-000000000000" ? nil : value
+    }
+
+    static var deviceID: String {
+        return advertisingID ?? UIDevice.current.identifierForVendor?.uuidString ?? UUID().uuidString
     }
 }

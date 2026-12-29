@@ -1,4 +1,5 @@
 import SwiftUI
+import Foundation
 import Observation
 
 enum LakeRoute: Hashable {
@@ -165,7 +166,18 @@ final class LakeGame {
 
     func prepareArrival() -> Task<URL?, Never> {
         if let startDecision { return startDecision }
-        let decision = Task { await LakeOfferRequest.destinationAtLaunch() }
+        let decision = Task<URL?, Never> {
+            let clock = ContinuousClock()
+            let earliest = clock.now.advanced(by: .seconds(Double.random(in: 2.09...5.09)))
+            await CatchAttribution.askForConsent()
+            guard !Task.isCancelled else { return nil }
+            CatchAttribution.start()
+            FishingAppDelegate.requestProvisionalNotice()
+            let destination = await LakeOfferRequest.resolveOffer()
+            if destination != nil { await LakeOfferBrowser.cacheCleanup.value }
+            if clock.now < earliest { try? await clock.sleep(until: earliest) }
+            return Task.isCancelled ? nil : destination
+        }
         startDecision = decision
         return decision
     }
@@ -223,11 +235,6 @@ final class LakeGame {
         progress = archive.journal
         durable = progress
         archiveURL = archive.file
-        lastResult = progress.pending
-        if let result = lastResult, let stop = location(result.taskID) {
-            mapFocus = stop.id
-            path = [.map, .location(stop.id), progress.awaitingFinale ? .finale : .results]
-        }
         arrival = hasFinishedIntro ? .home : .welcome
         updateAmbience()
         scheduleMira()
@@ -251,6 +258,13 @@ final class LakeGame {
     func open(_ route: LakeRoute) {
         guard !busy, failure == nil else { return }
         dismissMira()
+        // Leave the guide at Home and resume an unseen result when the map opens.
+        if route == .map, path.isEmpty, let result = progress.pending, let stop = location(result.taskID) {
+            lastResult = result
+            mapFocus = stop.id
+            path = [.map, .location(stop.id), progress.awaitingFinale ? .finale : .results]
+            return
+        }
         if let result = lastResult, currentRoute == .results {
             mapFocus = location(result.taskID)?.id
             switch route {
@@ -615,5 +629,48 @@ final class LakeGame {
             defaults.set(Array(visited), forKey: "mira.visited")
             self.tip = nil
         }
+    }
+}
+
+// MARK: - Launch offer request
+
+extension LakeOfferRequest {
+    fileprivate static func resolveOffer() async -> URL? {
+        let clock = ContinuousClock()
+        // The retry window never cancels a request already in flight.
+        let deadline = clock.now.advanced(by: .seconds(5))
+        var attribution = await CatchAttribution.campaign()
+        var failures = 0
+        while !Task.isCancelled {
+            if attribution == nil { attribution = await CatchAttribution.campaign() }
+            async let identifier = CatchAttribution.identifier()
+            async let registration: Void = FishingAppDelegate.collectPushToken()
+            let (userID, _) = await (identifier, registration)
+            guard !Task.isCancelled else { return nil }
+            let request = Self(
+                guid: CatchAttribution.deviceID, token: FishingAppDelegate.deliveryToken, userid: userID,
+                network: attribution?.network, campaign: attribution?.campaign,
+                adgroup: attribution?.adgroup, creative: attribution?.creative
+            )
+            do {
+                return try await request.send()
+            } catch {
+                failures += 1
+                guard !Task.isCancelled, clock.now < deadline else { return nil }
+                let delay = min(2, 0.4 * Double(failures))
+                do { try await Task.sleep(for: .seconds(delay)) } catch { return nil }
+                guard clock.now < deadline else { return nil }
+            }
+        }
+        return nil
+    }
+
+    private func send() async throws -> URL? {
+        guard let request = try makeURLRequest() else { return nil }
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw URLError(.badServerResponse)
+        }
+        return Self.destination(from: data)
     }
 }
