@@ -95,8 +95,8 @@ final class LakeSoundscape {
         requestedWind = enabled && isEnabled
         if requestedWind {
             if wind == nil,
-               let url = Bundle.main.url(forResource: "LakeWind", withExtension: "wav")
-                ?? Bundle.main.url(forResource: "LakeWind", withExtension: "wav", subdirectory: "Audio") {
+               let url = Bundle.main.url(forResource: "LakeWind", withExtension: "m4a")
+                ?? Bundle.main.url(forResource: "LakeWind", withExtension: "m4a", subdirectory: "Audio") {
                 wind = try? AVAudioPlayer(contentsOf: url)
                 wind?.numberOfLoops = -1
                 wind?.volume = 0

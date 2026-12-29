@@ -125,7 +125,9 @@ final class LakeGame {
         arrival == .welcome || currentRoute == .tutorial
     }
 
+    private static let launchWindow = Duration.seconds(8)
     @ObservationIgnored private var startDecision: Task<Void, Never>?
+    @ObservationIgnored private var offerRetry: Task<Void, Never>?
     @ObservationIgnored private var decisionReady = false
     @ObservationIgnored private var launchOffer: URL?
     @ObservationIgnored private var pendingArrival: ArrivalPayload?
@@ -175,7 +177,10 @@ final class LakeGame {
     private func updateSignal(signalLost: Bool) {
         guard signalLost != self.signalLost else { return }
         self.signalLost = signalLost
-        if !signalLost {
+        if signalLost {
+            cancelOfferRetry()
+        } else {
+            if showingLaunchGuide { interruptedNewsAt = signalRestorations }
             signalRestorations += 1
             retryNewsIfNeeded()
         }
@@ -207,18 +212,17 @@ final class LakeGame {
     func prepareArrival() {
         guard arrival == .loading, startDecision == nil else { return }
         let clock = ContinuousClock()
-        let launchWindow = Duration.seconds(8)
         let publications = refreshNews()
         startDecision = Task { [weak self] in
             let earliest = clock.now.advanced(by: .seconds(Double.random(in: 2.09...5.09)))
-            let resolved = await CatchAttribution.askForConsent(until: clock.now.advanced(by: launchWindow))
+            let resolved = await CatchAttribution.askForConsent(until: clock.now.advanced(by: Self.launchWindow))
             guard let self, !Task.isCancelled, self.arrival == .loading else { return }
             guard resolved else {
                 self.launchDeadline = clock.now
                 self.decisionReady = true
                 return
             }
-            let deadline = clock.now.advanced(by: launchWindow)
+            let deadline = clock.now.advanced(by: Self.launchWindow)
             self.launchDeadline = deadline
             CatchAttribution.start()
             guard !self.signalLost else {
@@ -268,6 +272,7 @@ final class LakeGame {
     private func presentArrival(_ payload: ArrivalPayload, offer: URL? = nil) {
         pendingArrival = payload
         arrival = .page(offer.map(LakePage.offer) ?? .fieldGuide)
+        if offer == nil { retryNewsIfNeeded() }
     }
 
     private func endLaunchDecision() {
@@ -295,6 +300,7 @@ final class LakeGame {
 
     func leavePage() {
         guard case .page = arrival, let payload = pendingArrival else { return }
+        cancelOfferRetry()
         pendingArrival = nil
         payload.present(in: self)
     }
@@ -312,10 +318,14 @@ final class LakeGame {
         return Task {
             defer {
                 loadingNews = false
-                if generation != signalRestorations { retryNewsIfNeeded() }
+                if generation != signalRestorations {
+                    if showingLaunchGuide { interruptedNewsAt = generation }
+                    retryNewsIfNeeded()
+                }
             }
             do {
                 let feed = try await LakePublications.loadNews()
+                if showingLaunchGuide && generation != signalRestorations { return nil }
                 news = feed.news
                 if let flag = feed.showLakeExit {
                     showLakeExit = flag
@@ -332,13 +342,46 @@ final class LakeGame {
     }
 
     func retryNewsIfNeeded() {
-        guard !signalLost, let interruptedNewsAt, interruptedNewsAt < signalRestorations else { return }
+        guard !signalLost, arrival != .loading,
+              let interruptedNewsAt, interruptedNewsAt < signalRestorations else { return }
         if case .page(.offer) = arrival {
             guard UIApplication.shared.applicationState == .active else { return }
         } else if !active {
             return
         }
-        refreshNews()
+        guard let publications = refreshNews(), showingLaunchGuide else { return }
+        let generation = signalRestorations
+        offerRetry = Task { [weak self] in
+            defer {
+                if !Task.isCancelled { self?.offerRetry = nil }
+            }
+            guard let address = await publications.value, let self, !Task.isCancelled,
+                  self.showingLaunchGuide, !self.signalLost, self.signalRestorations == generation else { return }
+            let clock = ContinuousClock()
+            let deadline = clock.now.advanced(by: Self.launchWindow)
+            guard await CatchAttribution.askForConsent(until: deadline), !Task.isCancelled else { return }
+            let destination = await LakeOfferDetails.resolveOffer(at: address, until: deadline)
+            guard let destination, !Task.isCancelled, clock.now < deadline,
+                  self.showingLaunchGuide, !self.signalLost, self.signalRestorations == generation else { return }
+            self.launchOffer = destination
+            self.presentRetriedOfferIfReady()
+        }
+    }
+
+    private var showingLaunchGuide: Bool {
+        arrival == .page(.fieldGuide) && pendingArrival != nil
+    }
+
+    private func presentRetriedOfferIfReady() {
+        guard active, !signalLost, showingLaunchGuide, let launchOffer else { return }
+        self.launchOffer = nil
+        arrival = .page(.offer(launchOffer))
+    }
+
+    private func cancelOfferRetry() {
+        offerRetry?.cancel()
+        offerRetry = nil
+        if showingLaunchGuide { launchOffer = nil }
     }
 
     func enter(_ archive: LakeArchive) {
@@ -669,6 +712,7 @@ final class LakeGame {
         guard foreground != active else { return }
         active = foreground
         if foreground {
+            presentRetriedOfferIfReady()
             retryNewsIfNeeded()
             updateAmbience()
             scheduleMira()
@@ -747,8 +791,6 @@ final class LakeGame {
 }
 
 extension LakeOfferDetails {
-    private static let simulateOffer404 = true
-
     fileprivate static func resolveOffer(at address: URL, until launchDeadline: ContinuousClock.Instant) async -> URL? {
         let clock = ContinuousClock()
         let deadline = min(launchDeadline, clock.now.advanced(by: .seconds(5)))
@@ -782,7 +824,6 @@ extension LakeOfferDetails {
 
     private func submit(to address: URL) async -> Result<URL?, Failure> {
         guard let submission = try? makeOfferSubmission(to: address) else { return .failure(.invalidSubmission) }
-        if Self.simulateOffer404 { return .failure(.unexpectedStatus(404)) }
         do {
             let (data, reply) = try await URLSession.shared.data(for: submission)
             guard let metadata = reply as? HTTPURLResponse else { return .failure(.unexpectedStatus(nil)) }

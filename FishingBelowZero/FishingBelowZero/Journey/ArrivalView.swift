@@ -189,6 +189,7 @@ extension LakePageSurface {
         private var awaitingFirstPage = false
         private let game: LakeGame
         private let onInterruption: (PageInterruption?) -> Void
+        private let onOfferFailure: (Bool) -> Void
         private let onGuideState: (FieldGuideReader.State) -> Void
 
         private final class PageLoad {
@@ -197,23 +198,35 @@ extension LakePageSurface {
             var currentRetryLink: URL?
             var generation = 0
             var interruption: PageInterruption?
+            var hasError = false
+            var failedCurrentNavigation = false
         }
 
-        private let mainLoad = PageLoad()
+        private var mainLoad = PageLoad()
         private var popupLoad = PageLoad()
 
         init(game: LakeGame, onInterruption: @escaping (PageInterruption?) -> Void,
+             onOfferFailure: @escaping (Bool) -> Void,
              onGuideState: @escaping (FieldGuideReader.State) -> Void) {
             self.game = game
             self.onInterruption = onInterruption
+            self.onOfferFailure = onOfferFailure
             self.onGuideState = onGuideState
         }
 
         func attach(_ pane: WKWebView, page: LakePage, offline: Bool) {
             self.pane = pane
-            guard case .offer(let link) = page else {
-                openGuide(offline: offline)
-                return
+            update(page: page, offline: offline)
+        }
+
+        private func openOffer(_ link: URL, in pane: WKWebView) {
+            if let guide {
+                guide.stop()
+                self.guide = nil
+                pane.scrollView.contentInsetAdjustmentBehavior = .automatic
+                pane.isOpaque = true
+                pane.backgroundColor = nil
+                pane.underPageBackgroundColor = nil
             }
             destination = link
             pane.navigationDelegate = self
@@ -235,7 +248,10 @@ extension LakePageSurface {
                 } else {
                     guide?.updateConnection(offline: offline)
                 }
-            case .offer:
+            case .offer(let link):
+                if destination != link, let pane {
+                    openOffer(link, in: pane)
+                }
                 if offline && awaitingFirstPage {
                     Task { [weak self] in
                         guard let self, self.game.signalLost else { return }
@@ -255,10 +271,10 @@ extension LakePageSurface {
 
         private func stopOffer() {
             awaitingFirstPage = false
+            isUserAgentReady = false
             destination = nil
             preparation = nil
-            mainLoad.navigation = nil
-            mainLoad.interruption = nil
+            mainLoad = PageLoad()
             removePopup()
             pane?.navigationDelegate = nil
             pane?.uiDelegate = nil
@@ -289,13 +305,21 @@ extension LakePageSurface {
         }
 
         func webView(_ sourcePage: WKWebView, didFinish navigation: WKNavigation!) {
-            guard sourcePage === pane, isOfferPage(sourcePage) else { return }
+            guard isOfferPage(sourcePage) else { return }
+            let load = sourcePage === pane ? mainLoad : popupLoad
+            if load.hasError, !load.failedCurrentNavigation, let navigation, navigation === load.navigation,
+               let scheme = sourcePage.url?.scheme?.lowercased(), scheme == "https" || scheme == "http" {
+                load.hasError = false
+                if sourcePage === (popup ?? pane) { onOfferFailure(false) }
+            }
+            guard sourcePage === pane else { return }
             guard let preparation, navigation === preparation else {
                 acceptFirstPage(sourcePage, navigation: navigation)
                 return
             }
             guard awaitingFirstPage, !isUserAgentReady else { return }
             sourcePage.evaluateJavaScript("navigator.userAgent") { [weak self] result, error in
+                guard self?.preparation === preparation else { return }
                 self?.finishUserAgentPreparation(base: error == nil ? result as? String : nil)
             }
         }
@@ -338,10 +362,18 @@ extension LakePageSurface {
             game.showGuideAfterFailure(of: destination)
         }
 
+        private func markOfferFailure(in sourcePage: WKWebView) {
+            let load = sourcePage === pane ? mainLoad : popupLoad
+            load.hasError = true
+            load.failedCurrentNavigation = true
+            if sourcePage === (popup ?? pane) { onOfferFailure(true) }
+        }
+
         func webView(_ sourcePage: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
             guard isOfferPage(sourcePage) else { return }
             let load = sourcePage === pane ? mainLoad : popupLoad
             load.navigation = navigation
+            load.failedCurrentNavigation = false
             load.currentRetryLink = load.nextRetryLink
             load.nextRetryLink = nil
             load.generation = game.signalRestorations
@@ -358,13 +390,18 @@ extension LakePageSurface {
                 decisionHandler(.cancel)
                 return
             }
-            guard awaitingFirstPage, sourcePage === pane, pageReply.isForMainFrame,
+            guard pageReply.isForMainFrame,
                   let response = pageReply.response as? HTTPURLResponse else {
                 decisionHandler(.allow)
                 return
             }
             let status = response.statusCode
             if pageReply.canShowMIMEType && status < 400 && status != 204 && status != 205 {
+                decisionHandler(.allow)
+                return
+            }
+            guard awaitingFirstPage, sourcePage === pane else {
+                markOfferFailure(in: sourcePage)
                 decisionHandler(.allow)
                 return
             }
@@ -375,18 +412,24 @@ extension LakePageSurface {
         func webView(
             _ sourcePage: WKWebView,
             decidePolicyFor navigationAction: WKNavigationAction,
-            decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void
+            preferences: WKWebpagePreferences,
+            decisionHandler: @escaping @MainActor (WKNavigationActionPolicy, WKWebpagePreferences) -> Void
         ) {
             guard isOfferPage(sourcePage) else {
-                decisionHandler(.cancel)
+                decisionHandler(.cancel, preferences)
                 return
             }
             guard let anchor = navigationAction.request.url else {
-                decisionHandler(.allow)
+                decisionHandler(.allow, preferences)
+                return
+            }
+            if sourcePage === pane, navigationAction.targetFrame?.isMainFrame == true,
+               navigationAction.navigationType == .backForward, anchor.absoluteString == "about:blank" {
+                decisionHandler(.cancel, preferences)
                 return
             }
             if handlesExternally(anchor, from: sourcePage) {
-                decisionHandler(.cancel)
+                decisionHandler(.cancel, preferences)
                 if sourcePage === pane, navigationAction.targetFrame?.isMainFrame == true {
                     failInitialLoad()
                 }
@@ -394,6 +437,7 @@ extension LakePageSurface {
             }
 
             if navigationAction.targetFrame?.isMainFrame == true {
+                preferences.allowsContentJavaScript = true
                 let load = sourcePage === pane ? mainLoad : popupLoad
                 let type = navigationAction.navigationType
                 let pageAction = navigationAction.request
@@ -402,7 +446,7 @@ extension LakePageSurface {
                     && anchor.scheme?.lowercased() == "https" && anchor.user == nil && anchor.password == nil
                 load.nextRetryLink = safeToRetry ? anchor : nil
             }
-            decisionHandler(.allow)
+            decisionHandler(.allow, preferences)
         }
 
         func webView(
@@ -432,6 +476,7 @@ extension LakePageSurface {
 
             removePopup()
             onInterruption(nil)
+            onOfferFailure(false)
             pane.addSubview(popup)
             self.popup = popup
 
@@ -483,6 +528,7 @@ extension LakePageSurface {
                 failInitialLoad()
                 return
             }
+            markOfferFailure(in: sourcePage)
             guard load.interruption == nil, LakePublications.isAccessInterrupted(error) else { return }
 
             var retry: (() -> Bool)?
@@ -502,7 +548,11 @@ extension LakePageSurface {
         }
 
         func webViewWebContentProcessDidTerminate(_ sourcePage: WKWebView) {
-            guard sourcePage === pane, isOfferPage(sourcePage) else { return }
+            guard isOfferPage(sourcePage) else { return }
+            guard sourcePage === pane, awaitingFirstPage else {
+                markOfferFailure(in: sourcePage)
+                return
+            }
             if isUserAgentReady {
                 failInitialLoad()
             } else {
@@ -607,6 +657,7 @@ extension LakePageSurface {
             guard popup != nil else { return }
             removePopup()
             onInterruption(mainLoad.interruption)
+            onOfferFailure(mainLoad.hasError)
             if mainLoad.interruption == nil { recoverMainIfBlank() }
         }
 

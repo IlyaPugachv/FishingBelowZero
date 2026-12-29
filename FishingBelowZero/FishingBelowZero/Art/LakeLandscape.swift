@@ -5,8 +5,8 @@ import UIKit
 
 nonisolated enum LakeArtwork {
     static func resource(_ name: String, folder: String) -> URL? {
-        Bundle.main.url(forResource: name, withExtension: "png")
-            ?? Bundle.main.url(forResource: name, withExtension: "png", subdirectory: folder)
+        Bundle.main.url(forResource: name, withExtension: "avif")
+            ?? Bundle.main.url(forResource: name, withExtension: "avif", subdirectory: folder)
     }
 
     static func decode(_ name: String, folder: String, maxSide: Int) -> CGImage? {

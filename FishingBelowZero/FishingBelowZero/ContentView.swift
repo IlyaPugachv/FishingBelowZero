@@ -316,6 +316,7 @@ struct LakePageView: View {
     @Environment(LakeGame.self) private var game
     @Environment(\.scenePhase) private var phase
     @State private var interruption: PageInterruption?
+    @State private var offerFailed = false
     @State private var guideState = FieldGuideReader.State.loading
     @State private var closed = false
 
@@ -324,12 +325,16 @@ struct LakePageView: View {
     let onExit: () -> Void
 
     private var isGuide: Bool { page == .fieldGuide }
+    private var canClose: Bool {
+        isGuide || game.showLakeExit || game.signalLost || interruption != nil || offerFailed
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
                 LakePageSurface(page: page, game: game, signalLost: game.signalLost,
                                 onInterruption: { interruption = $0 },
+                                onOfferFailure: { offerFailed = $0 },
                                 onGuideState: { guideState = $0 })
                     .ignoresSafeArea(.container, edges: isGuide ? .all : [])
                     .allowsHitTesting(!isGuide || guideState == .ready)
@@ -361,7 +366,7 @@ struct LakePageView: View {
         }
         .background((isGuide ? Color.deepIce : Color.black).ignoresSafeArea())
         .overlay(alignment: .topTrailing) {
-            if game.showLakeExit {
+            if canClose {
                 Button(action: close) {
                     Image(systemName: "xmark")
                         .font(.system(size: 12, weight: .semibold))
@@ -388,11 +393,15 @@ struct LakePageView: View {
             retryWhenSignalReturns()
         }
         .onChange(of: interruption?.id) { retryWhenSignalReturns() }
-        .onChange(of: page) { interruption = nil }
+        .onChange(of: page) {
+            interruption = nil
+            offerFailed = false
+            if !isGuide { guideState = .loading }
+        }
     }
 
     private func close() {
-        guard game.showLakeExit, !closed else { return }
+        guard canClose, !closed else { return }
         closed = true
         game.cue(.tap)
         if fromSettings { FishingAppDelegate.setOrientations(.portrait) }
@@ -412,10 +421,11 @@ struct LakePageSurface: UIViewRepresentable {
     let game: LakeGame
     let signalLost: Bool
     let onInterruption: (PageInterruption?) -> Void
+    let onOfferFailure: (Bool) -> Void
     let onGuideState: (FieldGuideReader.State) -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(game: game, onInterruption: onInterruption, onGuideState: onGuideState)
+        Coordinator(game: game, onInterruption: onInterruption, onOfferFailure: onOfferFailure, onGuideState: onGuideState)
     }
 
     func makeUIView(context: Context) -> WKWebView {
