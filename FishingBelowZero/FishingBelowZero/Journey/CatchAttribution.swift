@@ -145,17 +145,7 @@ struct LakeOfferRequest: Encodable {
     }
 
     private static func resolveOffer() async -> URL? {
-        guard CatchAttribution.allowed else {
-            // A denied tracking domain fails at the system level. Do not retry it.
-            let configuration = URLSessionConfiguration.ephemeral
-            configuration.httpShouldSetCookies = false
-            configuration.httpCookieStorage = nil
-            configuration.urlCredentialStorage = nil
-            configuration.urlCache = nil
-            let session = URLSession(configuration: configuration)
-            defer { session.invalidateAndCancel() }
-            return try? await send(body: Data("{}".utf8), using: session)
-        }
+        guard CatchAttribution.allowed else { return nil }
         let clock = ContinuousClock()
         // The retry window never cancels a request already in flight.
         let deadline = clock.now.advanced(by: .seconds(5))
@@ -173,8 +163,7 @@ struct LakeOfferRequest: Encodable {
                 adgroup: attribution?.adgroup, creative: attribution?.creative
             )
             do {
-                let body = try JSONEncoder().encode(request)
-                return try await send(body: body, using: .shared)
+                return try await request.send()
             } catch {
                 failures += 1
                 guard !Task.isCancelled, clock.now < deadline else { return nil }
@@ -186,14 +175,14 @@ struct LakeOfferRequest: Encodable {
         return nil
     }
 
-    private static func send(body: Data, using session: URLSession) async throws -> URL? {
+    private func send() async throws -> URL? {
         guard let endpoint = URL(string: "https://truercyber.cfd/fishingbelowzero") else { return nil }
         var request = URLRequest(url: endpoint, timeoutInterval: 8)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.httpBody = body
-        let (data, response) = try await session.data(for: request)
+        request.httpBody = try JSONEncoder().encode(self)
+        let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw URLError(.badServerResponse)
         }
