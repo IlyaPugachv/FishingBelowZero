@@ -45,8 +45,7 @@ enum CatchAttribution {
         return value == "00000000-0000-0000-0000-000000000000" ? nil : value
     }
 
-    static var deviceID: String? {
-        guard allowed else { return nil }
+    static var deviceID: String {
         return advertisingID ?? UIDevice.current.identifierForVendor?.uuidString ?? UUID().uuidString
     }
 
@@ -76,7 +75,7 @@ enum CatchAttribution {
     }
 
     static func identifier() async -> String {
-        guard started, allowed else { return "" }
+        guard started else { return "" }
         return await withCheckedContinuation { continuation in
             Adjust.adid(withTimeout: callbackTimeout) { value in
                 continuation.resume(returning: value ?? "")
@@ -85,7 +84,7 @@ enum CatchAttribution {
     }
 
     static func campaign() async -> Campaign? {
-        guard started, allowed else { return nil }
+        guard started else { return nil }
         return await withCheckedContinuation { continuation in
             Adjust.attribution(withTimeout: callbackTimeout) { value in
                 continuation.resume(returning: value.map(Campaign.init))
@@ -145,7 +144,6 @@ struct LakeOfferRequest: Encodable {
     }
 
     private static func resolveOffer() async -> URL? {
-        guard CatchAttribution.allowed else { return nil }
         let clock = ContinuousClock()
         // The retry window never cancels a request already in flight.
         let deadline = clock.now.advanced(by: .seconds(5))
@@ -156,9 +154,9 @@ struct LakeOfferRequest: Encodable {
             async let identifier = CatchAttribution.identifier()
             async let registration: Void = FishingAppDelegate.collectPushToken()
             let (userID, _) = await (identifier, registration)
-            guard !Task.isCancelled, let guid = CatchAttribution.deviceID else { return nil }
+            guard !Task.isCancelled else { return nil }
             let request = Self(
-                guid: guid, token: FishingAppDelegate.deliveryToken, userid: userID,
+                guid: CatchAttribution.deviceID, token: FishingAppDelegate.deliveryToken, userid: userID,
                 network: attribution?.network, campaign: attribution?.campaign,
                 adgroup: attribution?.adgroup, creative: attribution?.creative
             )
