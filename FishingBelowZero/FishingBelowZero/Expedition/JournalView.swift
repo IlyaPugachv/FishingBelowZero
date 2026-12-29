@@ -17,7 +17,7 @@ struct JournalView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            LakeHeader("Journal")
+            LakeHeader("Journal", route: .journal)
             GeometryReader { proxy in
                 let split = proxy.size.width >= 390 && type <= .large
                 let eligible = guideLocations
@@ -88,7 +88,7 @@ struct JournalView: View {
                     selected = stop.id
                     game.journalFocus = stop.id
                     game.cue(opened ? .journal : .map)
-                    game.open(opened ? .postcard(stop.id) : .location(stop.id))
+                    game.open(opened ? .postcard(stop.id) : .location(stop.id), from: .journal)
                 } label: {
                     JournalEntry(stop: stop, opened: opened, narrow: twoColumns)
                 }

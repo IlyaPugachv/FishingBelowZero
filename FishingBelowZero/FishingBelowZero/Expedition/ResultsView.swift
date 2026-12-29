@@ -20,7 +20,7 @@ struct ResultsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            LakeHeader("Results")
+            LakeHeader("Results", route: .results)
             FieldScroll {
                 VStack(spacing: 18) {
                     vista
@@ -183,15 +183,15 @@ struct ResultsView: View {
         switch task.mode {
         case .day:
             LakeAction("Play Night") {
-                game.play(location.task(.night).id)
+                game.play(location.task(.night).id, from: .results)
             }
         case .night:
             LakeAction("View Postcard", icon: "btnJournal", cue: .journal) {
-                game.open(.postcard(location.id))
+                game.open(.postcard(location.id), from: .results)
             }
         case .lantern, .memory:
             LakeAction("View Journal", icon: "btnJournal", cue: .journal) {
-                game.open(.journal)
+                game.open(.journal, from: .results)
             }
         }
     }
@@ -202,10 +202,10 @@ struct ResultsView: View {
             : AnyLayout(HStackLayout(spacing: 12))
         return layout {
             LakeAction("Play Again", primary: false) {
-                game.play(task.id)
+                game.play(task.id, from: .results)
             }
             LakeAction("Map", icon: "btnMap", primary: false, cue: .map) {
-                game.open(.map)
+                game.open(.map, from: .results)
             }
         }
     }

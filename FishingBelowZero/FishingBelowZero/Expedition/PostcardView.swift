@@ -24,7 +24,7 @@ struct PostcardView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            LakeHeader("Postcard")
+            LakeHeader("Postcard", route: .postcard(location.id))
             FieldScroll {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {

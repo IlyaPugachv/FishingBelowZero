@@ -1,6 +1,8 @@
 import SwiftUI
+import UIKit
 import Foundation
 import Observation
+import Network
 
 enum LakeRoute: Hashable {
     case map
@@ -35,6 +37,7 @@ enum Arrival: Equatable {
 final class LakeGame {
     private(set) var locations: [LakeLocation] = []
     private(set) var news: [LakeNewsItem] = []
+    private(set) var showLakeExit: Bool?
     private(set) var arrival: Arrival = .loading
     private(set) var progress = FieldJournal()
     private(set) var busy = false
@@ -118,10 +121,17 @@ final class LakeGame {
         arrival == .welcome || currentRoute == .tutorial
     }
 
-    @ObservationIgnored private var startDecision: Task<URL?, Never>?
-    @ObservationIgnored private var pendingArrival: Result<ArrivalPayload, LakeFailure>?
-    @ObservationIgnored private var hasShownGuide = false
+    @ObservationIgnored private var startDecision: Task<Void, Never>?
+    @ObservationIgnored private var decisionReady = false
+    @ObservationIgnored private var launchOffer: URL?
+    @ObservationIgnored private var pendingArrival: ArrivalPayload?
+    @ObservationIgnored private(set) var launchDeadline: ContinuousClock.Instant?
+    @ObservationIgnored private var consentPause: ContinuousClock.Instant?
+    @ObservationIgnored private let networkMonitor = NWPathMonitor()
+    private(set) var offline = false
+    private(set) var reconnectCount = 0
     @ObservationIgnored private var loadingNews = false
+    @ObservationIgnored private var interruptedNewsAt: Int?
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private let soundscape = LakeSoundscape()
     @ObservationIgnored private var archiveURL: URL?
@@ -146,6 +156,25 @@ final class LakeGame {
         introPage = min(5, max(1, saved.integer(forKey: "intro.page")))
         visited = Set(saved.stringArray(forKey: "mira.visited") ?? [])
         soundscape.setEnabled(sound)
+        networkMonitor.pathUpdateHandler = { [weak self] path in
+            guard path.status != .requiresConnection else { return }
+            let offline = path.status == .unsatisfied
+            Task { @MainActor in self?.networkChanged(offline: offline) }
+        }
+        networkMonitor.start(queue: .main)
+    }
+
+    deinit {
+        networkMonitor.cancel()
+    }
+
+    private func networkChanged(offline: Bool) {
+        guard offline != self.offline else { return }
+        self.offline = offline
+        if !offline {
+            reconnectCount += 1
+            retryNewsIfNeeded()
+        }
     }
 
     func count(_ mode: LakeMode) -> Int {
@@ -171,82 +200,145 @@ final class LakeGame {
         location(id)?.tasks.first { $0.id == id }
     }
 
-    func prepareArrival() -> Task<URL?, Never> {
-        if let startDecision { return startDecision }
-        let decision = Task<URL?, Never> {
-            let clock = ContinuousClock()
+    func prepareArrival() {
+        guard arrival == .loading, startDecision == nil else { return }
+        let clock = ContinuousClock()
+        launchDeadline = clock.now.advanced(by: .seconds(8))
+        startDecision = Task { [weak self] in
             let earliest = clock.now.advanced(by: .seconds(Double.random(in: 2.09...5.09)))
             await CatchAttribution.askForConsent()
-            guard !Task.isCancelled else { return nil }
+            guard let self, !Task.isCancelled, self.arrival == .loading else { return }
+            self.endConsentPause()
+            guard let deadline = self.launchDeadline, clock.now < deadline else { return }
             CatchAttribution.start()
             FishingAppDelegate.requestProvisionalNotice()
-            let destination = await LakeOfferRequest.resolveOffer()
+            guard !self.offline else {
+                self.decisionReady = true
+                return
+            }
+            let timeout = Task { [weak self] in
+                do { try await clock.sleep(until: deadline) }
+                catch { return }
+                self?.startDecision?.cancel()
+            }
+            defer { timeout.cancel() }
+            let destination = await LakeOfferRequest.resolveOffer(until: deadline)
+            guard !Task.isCancelled, clock.now < deadline else { return }
             if destination != nil { await LakeOfferBrowser.cacheCleanup.value }
             if clock.now < earliest { try? await clock.sleep(until: earliest) }
-            return Task.isCancelled ? nil : destination
+            guard !Task.isCancelled, self.arrival == .loading else { return }
+            self.launchOffer = destination
+            self.decisionReady = true
         }
-        startDecision = decision
-        return decision
     }
 
-    func finishArrival(_ result: Result<ArrivalPayload, LakeFailure>, offer: URL?) {
-        guard arrival == .loading else { return }
-        pendingArrival = result
+    func finishArrivalIfReady(_ result: Result<ArrivalPayload, LakeFailure>) -> Bool {
+        guard arrival == .loading else { return true }
+        guard active, let launchDeadline else { return false }
+        switch result {
+        case .failure(let problem):
+            endLaunchDecision()
+            arrival = .recovery(problem)
+            cue(.error)
+        case .success(let payload):
+            let canUseNetwork = !offline && ContinuousClock().now < launchDeadline
+            guard decisionReady || !canUseNetwork else { return false }
+            let offer = launchOffer
+            endLaunchDecision()
+            presentArrival(payload, offer: canUseNetwork ? offer : nil)
+        }
+        return true
+    }
+
+    private func presentArrival(_ payload: ArrivalPayload, offer: URL? = nil) {
+        pendingArrival = payload
         if let offer {
             arrival = .offer(offer)
         } else {
             continueToLake()
         }
+        refreshNews()
     }
 
-    func initialOfferFailed(_ url: URL) {
+    private func endLaunchDecision() {
+        startDecision?.cancel()
+        startDecision = nil
+        launchOffer = nil
+        consentPause = nil
+    }
+
+    func leaveOffer(_ url: URL, directlyToGame: Bool = false) {
         guard arrival == .offer(url) else { return }
-        continueToLake()
+        continueToLake(skippingGuide: directlyToGame)
     }
 
-    func retrySucceeded(_ payload: ArrivalPayload) {
-        guard case .recovery = arrival else { return }
-        pendingArrival = .success(payload)
-        continueToLake()
-    }
-
-    private func continueToLake() {
-        guard let result = pendingArrival else { return }
-        switch result {
-        case .failure(let problem):
-            pendingArrival = nil
-            launchFailure(problem)
-        case .success(let payload):
-            if hasShownGuide {
-                pendingArrival = nil
-                payload.present(in: self)
-            } else {
-                hasShownGuide = true
-                arrival = .fieldGuide
-            }
+    private func continueToLake(skippingGuide: Bool = false) {
+        guard pendingArrival != nil else { return }
+        if !skippingGuide, !offline, let launchDeadline, ContinuousClock().now < launchDeadline {
+            arrival = .fieldGuide
+        } else {
+            enterPreparedGame()
         }
     }
 
-    func refreshNews() {
-        guard !loadingNews else { return }
-        loadingNews = true
-        // Closing the guide should not cancel the home screen's update.
-        Task {
-            defer { loadingNews = false }
-            if let items = try? await LakePublications.loadNews() {
-                news = items
-            }
+    func finishRecovery(_ result: Result<ArrivalPayload, LakeFailure>) {
+        guard case .recovery = arrival else { return }
+        switch result {
+        case .success(let payload):
+            presentArrival(payload)
+        case .failure(let problem):
+            arrival = .recovery(problem)
+            cue(.error)
         }
     }
 
     func leaveFieldGuide() {
         guard arrival == .fieldGuide else { return }
-        continueToLake()
+        enterPreparedGame()
     }
 
-    func launchFailure(_ problem: LakeFailure) {
-        arrival = .recovery(problem)
-        cue(.error)
+    private func enterPreparedGame() {
+        guard let payload = pendingArrival else { return }
+        pendingArrival = nil
+        launchDeadline = nil
+        payload.present(in: self)
+    }
+
+    func refreshNews() {
+        guard !loadingNews else { return }
+        interruptedNewsAt = nil
+        guard !offline else {
+            interruptedNewsAt = reconnectCount
+            return
+        }
+        loadingNews = true
+        let generation = reconnectCount
+        Task {
+            defer {
+                loadingNews = false
+                if generation != reconnectCount { retryNewsIfNeeded() }
+            }
+            do {
+                let feed = try await LakePublications.loadNews()
+                if let items = feed.news { news = items }
+                if case .offer = arrival { showLakeExit = feed.showLakeExit }
+            } catch {
+                if case .offer = arrival { showLakeExit = true }
+                if offline || LakePublications.isConnectionError(error) {
+                    interruptedNewsAt = generation
+                }
+            }
+        }
+    }
+
+    func retryNewsIfNeeded() {
+        guard !offline, let interruptedNewsAt, interruptedNewsAt < reconnectCount else { return }
+        if case .offer = arrival {
+            guard UIApplication.shared.applicationState == .active else { return }
+        } else if !active {
+            return
+        }
+        refreshNews()
     }
 
     func enter(_ archive: LakeArchive) {
@@ -261,9 +353,9 @@ final class LakeGame {
 
     func completeIntroduction() {
         dismissMira()
-        if path.last == .tutorial {
-            back()
-        } else {
+        if arrival == .home, currentRoute == .tutorial {
+            back(from: .tutorial)
+        } else if arrival == .welcome {
             hasFinishedIntro = true
             defaults.set(true, forKey: "intro.complete")
             withAnimation(.easeInOut(duration: gentle ? 0.13 : 0.35)) {
@@ -274,10 +366,13 @@ final class LakeGame {
         }
     }
 
-    func open(_ route: LakeRoute) {
-        guard !busy, failure == nil else { return }
+    private func canNavigate(from source: LakeRoute?) -> Bool {
+        arrival == .home && active && currentRoute == source && !busy && failure == nil
+    }
+
+    func open(_ route: LakeRoute, from source: LakeRoute? = nil) {
+        guard canNavigate(from: source), route != currentRoute else { return }
         dismissMira()
-        // Leave the guide at Home and resume an unseen result when the map opens.
         if route == .map, path.isEmpty, let result = progress.pending, let stop = location(result.taskID) {
             lastResult = result
             mapFocus = stop.id
@@ -306,12 +401,11 @@ final class LakeGame {
         if case .postcard(let id) = route {
             journalFocus = id
         }
-        guard path.last != route else { return }
         path.append(route)
     }
 
-    func back() {
-        guard !busy, failure == nil, !path.isEmpty else { return }
+    func back(from source: LakeRoute) {
+        guard canNavigate(from: source) else { return }
         dismissMira()
         if path.last == .finale {
             viewResults()
@@ -321,14 +415,14 @@ final class LakeGame {
     }
 
     func viewResults() {
-        guard path.last == .finale, !busy else { return }
+        guard canNavigate(from: .finale) else { return }
         var update = progress
         update.awaitingFinale = false
         commit(update, for: .reveal)
     }
 
-    func play(_ taskID: String) {
-        guard !busy, failure == nil,
+    func play(_ taskID: String, from route: LakeRoute? = nil) {
+        guard canNavigate(from: route),
               let selected = task(taskID),
               let stop = location(taskID),
               unlocked(selected) else {
@@ -491,9 +585,11 @@ final class LakeGame {
             } catch {
                 return
             }
-            guard let self, let stop = self.location(result.taskID) else { return }
-            self.mapFocus = stop.id
+            guard let self, !Task.isCancelled else { return }
             self.busy = false
+            guard self.currentRoute == .play(result.taskID),
+                  let stop = self.location(result.taskID) else { return }
+            self.mapFocus = stop.id
             let destination: LakeRoute = result.finale ? .finale : .results
             self.path = [.map, .location(stop.id), destination]
         }
@@ -506,10 +602,11 @@ final class LakeGame {
     }
 
     func retry() {
+        guard failure != nil, !busy else { return }
         if let key = blockedTaskID {
             blockedTaskID = nil
             failure = nil
-            play(key)
+            play(key, from: currentRoute)
         } else if let write = failedWrite {
             if case .finish = write.change {
                 busy = true
@@ -519,19 +616,14 @@ final class LakeGame {
     }
 
     func discardWrite() {
-        let leavingPlay: Bool
-        if case .play = currentRoute {
-            leavingPlay = true
-        } else {
-            leavingPlay = false
-        }
+        guard failure != nil, !busy else { return }
         failure = nil
         blockedTaskID = nil
         failedWrite = nil
         busy = false
         progress = durable
-        if leavingPlay {
-            back()
+        if let route = currentRoute, case .play = route {
+            back(from: route)
         }
     }
 
@@ -572,9 +664,25 @@ final class LakeGame {
         soundscape.respond(event, sound: sound, haptics: haptics)
     }
 
-    func sceneActivity(_ foreground: Bool) {
+    private func endConsentPause() {
+        guard let pause = consentPause else { return }
+        launchDeadline = launchDeadline?.advanced(by: pause.duration(to: ContinuousClock().now))
+        consentPause = nil
+    }
+
+    func sceneActivity(_ phase: ScenePhase) {
+        if arrival == .loading {
+            if phase == .inactive, active, CatchAttribution.presentingConsent {
+                consentPause = ContinuousClock().now
+            } else if phase != .inactive {
+                endConsentPause()
+            }
+        }
+        let foreground = phase == .active
+        guard foreground != active else { return }
         active = foreground
         if foreground {
+            retryNewsIfNeeded()
             updateAmbience()
             scheduleMira()
         } else {
@@ -651,31 +759,30 @@ final class LakeGame {
     }
 }
 
-// MARK: - Launch offer request
-
 extension LakeOfferRequest {
-    fileprivate static func resolveOffer() async -> URL? {
+    fileprivate static func resolveOffer(until launchDeadline: ContinuousClock.Instant) async -> URL? {
         let clock = ContinuousClock()
-        // The retry window never cancels a request already in flight.
-        let deadline = clock.now.advanced(by: .seconds(5))
+        let deadline = min(launchDeadline, clock.now.advanced(by: .seconds(5)))
         var attribution = await CatchAttribution.campaign()
         var failures = 0
-        while !Task.isCancelled {
+        while !Task.isCancelled && clock.now < launchDeadline {
             if attribution == nil { attribution = await CatchAttribution.campaign() }
+            guard !Task.isCancelled, clock.now < launchDeadline else { return nil }
             async let identifier = CatchAttribution.identifier()
             async let registration: Void = FishingAppDelegate.collectPushToken()
             let (userID, _) = await (identifier, registration)
-            guard !Task.isCancelled else { return nil }
+            guard !Task.isCancelled, clock.now < launchDeadline else { return nil }
             let request = Self(
                 guid: CatchAttribution.deviceID, token: FishingAppDelegate.deliveryToken, userid: userID,
                 network: attribution?.network, campaign: attribution?.campaign,
                 adgroup: attribution?.adgroup, creative: attribution?.creative
             )
-            do {
-                return try await request.send()
-            } catch {
+            switch await request.send() {
+            case .success(let destination):
+                return destination
+            case .failure(let failure):
+                guard failure.allowsRetry, !Task.isCancelled, clock.now < deadline else { return nil }
                 failures += 1
-                guard !Task.isCancelled, clock.now < deadline else { return nil }
                 let delay = min(2, 0.4 * Double(failures))
                 do { try await Task.sleep(for: .seconds(delay)) } catch { return nil }
                 guard clock.now < deadline else { return nil }
@@ -684,12 +791,25 @@ extension LakeOfferRequest {
         return nil
     }
 
-    private func send() async throws -> URL? {
-        guard let request = try makeURLRequest() else { return nil }
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-            throw URLError(.badServerResponse)
+    private func send() async -> Result<URL?, Failure> {
+        guard let request = try? makeURLRequest() else { return .failure(.invalidRequest) }
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse else { return .failure(.serverError(nil)) }
+            guard (200..<300).contains(http.statusCode) else { return .failure(.serverError(http.statusCode)) }
+            if data.isEmpty, http.statusCode == 204 || http.statusCode == 205 { return .success(nil) }
+            return Self.destination(from: data)
+        } catch is CancellationError {
+            return .failure(.cancelled)
+        } catch let error as URLError {
+            switch error.code {
+            case .cancelled: return .failure(.cancelled)
+            case .timedOut: return .failure(.timedOut)
+            case .notConnectedToInternet, .dataNotAllowed: return .failure(.offline)
+            default: return .failure(.transport(error.errorCode))
+            }
+        } catch {
+            return .failure(.transport((error as NSError).code))
         }
-        return Self.destination(from: data)
     }
 }

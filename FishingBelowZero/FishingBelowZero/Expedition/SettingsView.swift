@@ -9,7 +9,7 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            LakeHeader("Settings")
+            LakeHeader("Settings", route: .settings)
             FieldScroll {
                 VStack(alignment: .leading, spacing: 24) {
                     controls
@@ -17,10 +17,12 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         FieldSeparator()
                         FieldRowLink(title: "How to Play", system: "book.closed") {
-                            game.open(.help)
+                            guard !showingFieldGuide, !confirmingReset else { return }
+                            game.open(.help, from: .settings)
                         }
                         FieldSeparator()
                         FieldRowLink(title: "Field Guide", system: "globe") {
+                            guard game.currentRoute == .settings, !showingFieldGuide, !confirmingReset else { return }
                             game.dismissMira()
                             showingFieldGuide = true
                         }
@@ -102,6 +104,7 @@ struct SettingsView: View {
 
     private var reset: some View {
         Button {
+            guard game.currentRoute == .settings, !showingFieldGuide, !confirmingReset else { return }
             game.dismissMira()
             game.cue(.warning)
             confirmingReset = true

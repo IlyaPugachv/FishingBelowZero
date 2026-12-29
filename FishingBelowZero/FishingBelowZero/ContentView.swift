@@ -11,6 +11,7 @@ struct ContentView: View {
     @Environment(LakeGame.self) private var game
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var interruption: PageInterruption?
 
     private var orientations: UIInterfaceOrientationMask {
         switch game.arrival {
@@ -20,9 +21,9 @@ struct ContentView: View {
         }
     }
 
-    private var gameIsActive: Bool {
-        if case .offer = game.arrival { return false }
-        return phase == .active
+    private var gamePhase: ScenePhase {
+        if case .offer = game.arrival { return .inactive }
+        return phase
     }
 
     var body: some View {
@@ -55,8 +56,8 @@ struct ContentView: View {
         .onChange(of: reduceMotion, initial: true) { _, value in
             game.motionLimited = value
         }
-        .onChange(of: gameIsActive, initial: true) { _, active in
-            game.sceneActivity(active)
+        .onChange(of: gamePhase, initial: true) { _, value in
+            game.sceneActivity(value)
         }
     }
 
@@ -68,13 +69,67 @@ struct ContentView: View {
         case .offer(let url):
             ZStack {
                 Color.black.ignoresSafeArea()
-                LakeOfferBrowser(destination: url) {
-                    game.initialOfferFailed(url)
+                LakeOfferBrowser(destination: url, game: game, onInterruption: { problem in
+                    guard game.arrival == .offer(url) else { return }
+                    interruption = problem
+                }) {
+                    game.leaveOffer(url)
                 }
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if game.offline || interruption != nil {
+                    ConnectionNotice(offline: game.offline, retry: retryAction(for: url),
+                                     exitTitle: game.offline ? "Play offline" : "Back to game") {
+                        game.leaveOffer(url, directlyToGame: true)
+                    }
+                }
+            }
+            .onChange(of: game.reconnectCount) { retryIfReconnected(url) }
+            .onChange(of: phase) {
+                if phase == .active { game.retryNewsIfNeeded() }
+                retryIfReconnected(url)
+            }
+            .onChange(of: interruption?.id) { retryIfReconnected(url) }
+            .onDisappear { interruption = nil }
+            .overlay(alignment: .topLeading) {
+                if game.showLakeExit == true {
+                    Button { closeOffer(url) } label: {
+                        Image(systemName: "xmark")
+                            .font(.lake(.headline))
+                            .foregroundStyle(Color.snow)
+                            .frame(width: 44, height: 44)
+                            .lakeTool()
+                    }
+                    .buttonStyle(LakePressStyle())
+                    .accessibilityLabel("Close offer")
+                    .padding(.top, 4)
+                    .padding(.leading, 12)
+                }
+            }
+            .overlay(alignment: .top) {
+                if game.showLakeExit != true {
+                    Capsule()
+                        .fill(Color.white)
+                        .frame(width: 36, height: 5)
+                        .padding(5)
+                        .background(Color.black.opacity(0.55), in: Capsule())
+                        .frame(width: 72, height: 32)
+                        .contentShape(Rectangle())
+                        .gesture(DragGesture(minimumDistance: 12, coordinateSpace: .global).onEnded { drag in
+                            let delta = drag.translation
+                            guard delta.height >= 44, delta.height > abs(delta.width) else { return }
+                            closeOffer(url)
+                        })
+                        .accessibilityElement()
+                        .accessibilityLabel("Close offer")
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction { closeOffer(url) }
+                }
+            }
+            .accessibilityAction(.escape) { closeOffer(url) }
             .preferredColorScheme(.light)
         case .fieldGuide:
-            LakeFieldGuide(onExit: game.leaveFieldGuide)
+            LakeFieldGuide(launchDeadline: game.launchDeadline, onExit: game.leaveFieldGuide)
         case .recovery(let problem):
             ArrivalRecovery(problem: problem)
         case .welcome:
@@ -93,6 +148,26 @@ struct ContentView: View {
                 }
             }
         }
+    }
+
+    private func closeOffer(_ url: URL) {
+        guard game.arrival == .offer(url) else { return }
+        game.cue(.tap)
+        game.leaveOffer(url, directlyToGame: true)
+    }
+
+    private func retryAction(for url: URL) -> (() -> Void)? {
+        guard let problem = interruption, let retry = problem.retry else { return nil }
+        return {
+            guard interruption?.id == problem.id, game.arrival == .offer(url),
+                  phase == .active, !game.offline, retry() else { return }
+            interruption = nil
+        }
+    }
+
+    private func retryIfReconnected(_ url: URL) {
+        guard let problem = interruption, problem.generation < game.reconnectCount else { return }
+        retryAction(for: url)?()
     }
 
     @ViewBuilder private func destination(_ route: LakeRoute) -> some View {
@@ -151,6 +226,7 @@ private struct FieldPage<Content: View>: View {
                     .allowsHitTesting(false)
             }
         }
+        .disabled(game.currentRoute != route)
         .navigationBarBackButtonHidden()
         .toolbar(.hidden, for: .navigationBar)
         .overlayPreferenceValue(MiraAnchors.self) { anchors in
@@ -265,25 +341,92 @@ private struct SaveRecovery: View {
     }
 }
 
-// MARK: - Offer navigation
-
 extension LakeOfferRequest {
-    static func destination(from data: Data) -> URL? {
-        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let entries = object["ads"] as? [[String: Any]] else { return nil }
-        for entry in entries {
-            guard let raw = entry["url"] as? String,
+    private struct Response: Decodable {
+        let ads: [Entry]?
+
+        struct Entry: Decodable {
+            let url: String?
+
+            private enum CodingKeys: String, CodingKey { case url }
+
+            init(from decoder: Decoder) throws {
+                let fields = try decoder.container(keyedBy: CodingKeys.self)
+                url = try? fields.decode(String.self, forKey: .url)
+            }
+        }
+    }
+
+    enum Failure: Error {
+        case invalidRequest
+        case invalidResponse
+        case serverError(Int?)
+        case timedOut
+        case offline
+        case transport(Int)
+        case cancelled
+
+        var allowsRetry: Bool {
+            switch self {
+            case .serverError, .timedOut, .offline, .transport: true
+            case .invalidRequest, .invalidResponse, .cancelled: false
+            }
+        }
+    }
+
+    static func destination(from data: Data) -> Result<URL?, Failure> {
+        guard let response = try? JSONDecoder().decode(Response.self, from: data) else {
+            return .failure(.invalidResponse)
+        }
+        for entry in response.ads ?? [] {
+            guard let raw = entry.url,
                   let url = URL(string: raw.trimmingCharacters(in: .whitespacesAndNewlines)),
                   let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
                   let host = url.host, !host.isEmpty else { continue }
-            return url
+            return .success(url)
         }
-        return nil
+        return .success(nil)
+    }
+}
+
+struct PageInterruption: Identifiable {
+    let id = UUID()
+    let generation: Int
+    let retry: (() -> Bool)?
+}
+
+struct ConnectionNotice: View {
+    let offline: Bool
+    let retry: (() -> Void)?
+    let exitTitle: String
+    let leave: () -> Void
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Label(offline ? "You're offline" : "Connection interrupted", systemImage: "wifi.slash")
+                .font(.lake(.headline))
+                .foregroundStyle(Color.snow)
+            HStack(spacing: 24) {
+                if let retry {
+                    Button("Retry", action: retry)
+                        .disabled(offline)
+                }
+                Button(exitTitle, action: leave)
+            }
+            .font(.lake(.body))
+            .buttonStyle(.bordered)
+            .tint(Color.catchGold)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity)
+        .background(Color.deepIce)
     }
 }
 
 struct LakeOfferBrowser: UIViewRepresentable {
     let destination: URL
+    let game: LakeGame
+    let onInterruption: (PageInterruption?) -> Void
     let onInitialFailure: () -> Void
 
     static let cacheCleanup = Task { @MainActor in
@@ -298,7 +441,7 @@ struct LakeOfferBrowser: UIViewRepresentable {
     }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(onInitialFailure: onInitialFailure)
+        Coordinator(game: game, onInterruption: onInterruption, onInitialFailure: onInitialFailure)
     }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -411,10 +554,8 @@ extension LakeOfferBrowser.Coordinator {
     }
 }
 
-// MARK: - Application delegate and push registration
-
 @MainActor
-final class FishingAppDelegate: NSObject, UIApplicationDelegate, MessagingDelegate {
+final class FishingAppDelegate: NSObject, UIApplicationDelegate, MessagingDelegate, UNUserNotificationCenterDelegate {
     private static var apnsToken: Data?
     private static var messagingToken: String?
     private static var registrationFailed = false
@@ -432,8 +573,27 @@ final class FishingAppDelegate: NSObject, UIApplicationDelegate, MessagingDelega
         if FirebaseApp.app() != nil {
             Messaging.messaging().delegate = self
         }
+        UNUserNotificationCenter.current().delegate = self
         application.registerForRemoteNotifications()
         return true
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .sound, .badge])
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        defer { completionHandler() }
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
+        center.removeDeliveredNotifications(withIdentifiers: [response.notification.request.identifier])
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
@@ -465,9 +625,10 @@ final class FishingAppDelegate: NSObject, UIApplicationDelegate, MessagingDelega
     }
 
     nonisolated func messaging(_ messaging: Messaging, didReceiveRegistrationToken token: String?) {
+        guard let token, !token.isEmpty, let callbackAPNs = messaging.apnsToken else { return }
         Task { @MainActor in
-            // The first token is collected against the current APNs registration.
-            guard Self.messagingToken != nil, let token, !token.isEmpty else { return }
+            guard !Self.registrationFailed, Self.apnsToken == callbackAPNs,
+                  Self.messagingToken != token else { return }
             Self.messagingToken = token
         }
     }
@@ -488,13 +649,16 @@ final class FishingAppDelegate: NSObject, UIApplicationDelegate, MessagingDelega
             do { try await clock.sleep(until: min(deadline, nextCheck)) }
             catch { return }
         }
-        guard apnsToken != nil, !registrationFailed else { return }
+        guard let apnsToken, !registrationFailed, messagingToken == nil else { return }
 
         let generation = registrationGeneration
+        let messaging = Messaging.messaging()
         for attempt in 1...5 {
-            guard !Task.isCancelled, generation == registrationGeneration else { return }
-            let token = try? await Messaging.messaging().token()
-            guard !Task.isCancelled, generation == registrationGeneration else { return }
+            guard !Task.isCancelled, generation == registrationGeneration,
+                  messaging.apnsToken == apnsToken, messagingToken == nil else { return }
+            let token = try? await messaging.token()
+            guard !Task.isCancelled, generation == registrationGeneration,
+                  messaging.apnsToken == apnsToken, messagingToken == nil else { return }
             if let token, !token.isEmpty {
                 messagingToken = token
                 return

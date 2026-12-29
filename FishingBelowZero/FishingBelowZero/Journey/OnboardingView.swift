@@ -271,10 +271,9 @@ private struct LessonProgress: View {
     }
 }
 
-// MARK: - Tracking consent
-
 extension CatchAttribution {
     private static var pendingConsent: Task<Void, Never>?
+    private(set) static var presentingConsent = false
 
     static var allowed: Bool {
         ATTrackingManager.trackingAuthorizationStatus == .authorized
@@ -302,7 +301,9 @@ extension CatchAttribution {
             try await Task.sleep(for: .milliseconds(600))
             try await waitForForeground()
             guard ATTrackingManager.trackingAuthorizationStatus == .notDetermined else { break }
+            presentingConsent = true
             _ = await ATTrackingManager.requestTrackingAuthorization()
+            presentingConsent = false
         }
         for _ in 0..<20 {
             guard allowed, advertisingID == nil else { return }

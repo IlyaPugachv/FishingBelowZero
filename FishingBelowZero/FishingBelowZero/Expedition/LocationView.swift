@@ -17,7 +17,7 @@ struct LocationView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            LakeHeader("Location")
+            LakeHeader("Location", route: .location(location.id))
             ScrollViewReader { reader in
                 ScrollView {
                     VStack(spacing: 0) {
@@ -34,7 +34,7 @@ struct LocationView: View {
                                 ) {
                                     if game.unlocked(entry) {
                                         game.cue(.tap)
-                                        game.play(entry.id)
+                                        game.play(entry.id, from: .location(location.id))
                                     } else {
                                         indicatePrerequisite(entry, reader: reader)
                                     }

@@ -50,7 +50,7 @@ struct ArrivalView: View {
         LoadingArt(elapsed: elapsed, gentle: game.gentle, ready: response != nil)
             .ignoresSafeArea()
             .task {
-                _ = game.prepareArrival()
+                game.prepareArrival()
                 let next = await ArrivalPayload.read()
                 if !Task.isCancelled && response == nil {
                     exitTime = min(5.99, max(3.8, elapsed + 0.45))
@@ -73,12 +73,8 @@ struct ArrivalView: View {
                         case .success: minimum = exitTime
                         case .failure: minimum = 2.51
                         }
-                        if seconds >= minimum {
-                            let destination = await game.prepareArrival().value
-                            guard !Task.isCancelled, game.active else { return }
-                            game.finishArrival(response, offer: destination)
-                            return
-                        }
+                        let expired = game.launchDeadline.map { ContinuousClock().now >= $0 } ?? false
+                        if seconds >= minimum || expired, game.finishArrivalIfReady(response) { return }
                     }
                     do {
                         try await Task.sleep(for: .milliseconds(game.gentle ? 30 : 16))
@@ -118,7 +114,7 @@ struct ArrivalRecovery: View {
                                 .font(.body)
                         }
                         Button {
-                            guard !reading else { return }
+                            guard !reading, !confirmingReset, game.arrival == .recovery(problem) else { return }
                             game.cue(.tap)
                             resetInvalid = false
                             reading = true
@@ -141,6 +137,7 @@ struct ArrivalRecovery: View {
                         .padding(.top, 8)
                         if problem == .badProgress {
                             Button("Reset Progress", role: .destructive) {
+                                guard !reading, !confirmingReset, game.arrival == .recovery(problem) else { return }
                                 game.cue(.warning)
                                 confirmingReset = true
                             }
@@ -160,6 +157,7 @@ struct ArrivalRecovery: View {
         .alert("Reset progress?", isPresented: $confirmingReset) {
             Button("Cancel", role: .cancel) { game.cue(.tap) }
             Button("Reset Progress", role: .destructive) {
+                guard !reading, game.arrival == .recovery(problem) else { return }
                 game.cue(.tap)
                 resetInvalid = true
                 reading = true
@@ -169,22 +167,15 @@ struct ArrivalRecovery: View {
             Text("This replaces the unreadable journal and clears all attempts, records, postcards and badges. This cannot be undone.")
         }
         .task(id: attempts) {
-            guard attempts > 0 else { return }
+            guard attempts > 0, reading, game.arrival == .recovery(problem) else { return }
             let response = await ArrivalPayload.read(resetInvalid: resetInvalid)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, game.arrival == .recovery(problem) else { return }
             reading = false
-            switch response {
-            case .success(let payload):
-                game.retrySucceeded(payload)
-            case .failure(let reason):
-                game.launchFailure(reason)
-            }
+            game.finishRecovery(response)
         }
         .animation(.easeInOut(duration: 0.18), value: reading)
     }
 }
-
-// MARK: - Offer browser lifecycle
 
 extension LakeOfferBrowser {
     @MainActor
@@ -198,9 +189,25 @@ extension LakeOfferBrowser {
         private var isUserAgentReady = false
         private var awaitingFirstPage = false
         private var firstPageTimeout: Task<Void, Never>?
+        private let game: LakeGame
+        private let onInterruption: (PageInterruption?) -> Void
         private let onInitialFailure: () -> Void
 
-        init(onInitialFailure: @escaping () -> Void) {
+        private final class PageLoad {
+            var navigation: WKNavigation?
+            var nextGET: URL?
+            var currentGET: URL?
+            var generation = 0
+            var interruption: PageInterruption?
+        }
+
+        private let mainLoad = PageLoad()
+        private var popupLoad = PageLoad()
+
+        init(game: LakeGame, onInterruption: @escaping (PageInterruption?) -> Void,
+             onInitialFailure: @escaping () -> Void) {
+            self.game = game
+            self.onInterruption = onInterruption
             self.onInitialFailure = onInitialFailure
         }
 
@@ -209,12 +216,21 @@ extension LakeOfferBrowser {
             self.destination = destination
             pane.navigationDelegate = self
             pane.uiDelegate = self
+            awaitingFirstPage = true
+            let deadline = game.launchDeadline ?? ContinuousClock().now
+            firstPageTimeout = Task { [weak self] in
+                do { try await ContinuousClock().sleep(until: deadline) }
+                catch { return }
+                guard !Task.isCancelled else { return }
+                self?.finishFirstPage(failed: true)
+            }
             preparation = URL(string: "about:blank").flatMap { pane.load(URLRequest(url: $0)) }
             if preparation == nil { finishUserAgentPreparation(base: nil) }
         }
 
         func detach() {
-            finishFirstPage(failed: false)
+            firstPageTimeout?.cancel()
+            awaitingFirstPage = false
             preparation = nil
             removePopup()
             pane?.navigationDelegate = nil
@@ -229,19 +245,21 @@ extension LakeOfferBrowser {
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            guard webView === pane else { return }
+            guard webView === pane || webView === popup else { return }
             guard let preparation, navigation === preparation else {
-                finishFirstPage(failed: false)
+                let load = webView === pane ? mainLoad : popupLoad
+                guard let navigation, navigation === load.navigation else { return }
+                if webView === pane { finishFirstPage(failed: false) }
                 return
             }
-            guard !isUserAgentReady else { return }
+            guard awaitingFirstPage, !isUserAgentReady else { return }
             webView.evaluateJavaScript("navigator.userAgent") { [weak self] result, error in
                 self?.finishUserAgentPreparation(base: error == nil ? result as? String : nil)
             }
         }
 
         private func finishUserAgentPreparation(base: String?) {
-            guard !isUserAgentReady, let pane else { return }
+            guard awaitingFirstPage, !isUserAgentReady, let pane else { return }
             isUserAgentReady = true
             if let base, !base.isEmpty {
                 pane.customUserAgent = Self.safariUserAgent(from: base)
@@ -264,17 +282,14 @@ extension LakeOfferBrowser {
 
         private func loadDestinationIfReady() {
             guard isUserAgentReady, let pane, let destination, destination != lastDestination else { return }
-            lastDestination = destination
-            firstPageTimeout?.cancel()
-            awaitingFirstPage = true
-            firstPageTimeout = Task { [weak self] in
-                do { try await Task.sleep(for: .seconds(15)) }
-                catch { return }
-                self?.finishFirstPage(failed: true)
-            }
-            if pane.load(URLRequest(url: destination)) == nil {
+            guard awaitingFirstPage, game.arrival == .offer(destination) else { return }
+            guard !game.offline, let deadline = game.launchDeadline, ContinuousClock().now < deadline else {
                 finishFirstPage(failed: true)
+                return
             }
+            lastDestination = destination
+            mainLoad.navigation = pane.load(URLRequest(url: destination))
+            if mainLoad.navigation == nil { finishFirstPage(failed: true) }
         }
 
         private func finishFirstPage(failed: Bool) {
@@ -282,18 +297,19 @@ extension LakeOfferBrowser {
             awaitingFirstPage = false
             firstPageTimeout?.cancel()
             firstPageTimeout = nil
-            if failed { onInitialFailure() }
+            let expired = game.launchDeadline.map { ContinuousClock().now >= $0 } ?? true
+            if failed || expired { onInitialFailure() }
         }
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-            guard webView === pane, awaitingFirstPage, firstPageTimeout == nil else { return }
-            finishFirstPage(failed: false)
-        }
-
-        func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-            guard webView === pane, navigation !== preparation else { return }
-            firstPageTimeout?.cancel()
-            firstPageTimeout = nil
+            guard webView === pane || webView === popup else { return }
+            let load = webView === pane ? mainLoad : popupLoad
+            load.navigation = navigation
+            load.currentGET = load.nextGET
+            load.nextGET = nil
+            load.generation = game.reconnectCount
+            load.interruption = nil
+            if webView === (popup ?? pane) { onInterruption(nil) }
         }
 
         func webView(
@@ -321,11 +337,24 @@ extension LakeOfferBrowser {
                 return
             }
 
+            guard webView === pane || webView === popup else {
+                decisionHandler(.cancel)
+                return
+            }
             if handlesExternally(anchor) {
                 decisionHandler(.cancel)
                 return
             }
 
+            if navigationAction.targetFrame?.isMainFrame == true {
+                let load = webView === pane ? mainLoad : popupLoad
+                let type = navigationAction.navigationType
+                let request = navigationAction.request
+                let safeToRetry = request.httpMethod == "GET" && request.httpBody == nil && request.httpBodyStream == nil
+                    && type != .formSubmitted && type != .formResubmitted
+                    && anchor.scheme?.lowercased() == "https" && anchor.user == nil && anchor.password == nil
+                load.nextGET = safeToRetry ? anchor : nil
+            }
             decisionHandler(.allow)
         }
 
@@ -335,7 +364,8 @@ extension LakeOfferBrowser {
             for navigationAction: WKNavigationAction,
             windowFeatures: WKWindowFeatures
         ) -> WKWebView? {
-            guard navigationAction.targetFrame == nil, let pane else { return nil }
+            guard navigationAction.targetFrame == nil, let pane,
+                  webView === pane || webView === popup else { return nil }
 
             if let anchor = navigationAction.request.url, handlesExternally(anchor) {
                 return nil
@@ -355,6 +385,7 @@ extension LakeOfferBrowser {
             installPopupCloseGesture(on: popup)
 
             removePopup()
+            onInterruption(nil)
             pane.addSubview(popup)
             self.popup = popup
             installCloseButton(on: pane)
@@ -387,13 +418,33 @@ extension LakeOfferBrowser {
         }
 
         private func handleFailure(_ webView: WKWebView, navigation: WKNavigation?, error: Error) {
-            guard webView === pane else { return }
+            guard webView === pane || webView === popup else { return }
             if let preparation, navigation === preparation {
                 finishUserAgentPreparation(base: nil)
                 return
             }
-            guard (error as NSError).code != NSURLErrorCancelled else { return }
-            finishFirstPage(failed: true)
+            let load = webView === pane ? mainLoad : popupLoad
+            guard let navigation, navigation === load.navigation,
+                  (error as NSError).code != NSURLErrorCancelled else { return }
+            if webView === pane, awaitingFirstPage {
+                finishFirstPage(failed: true)
+                return
+            }
+            guard load.interruption == nil, LakePublications.isConnectionError(error) else { return }
+
+            var retry: (() -> Bool)?
+            if let url = load.currentGET, (error as? URLError)?.failingURL == url {
+                retry = { [weak self, weak webView, weak load] in
+                    guard let self, let webView, let load, webView === (self.popup ?? self.pane),
+                          load.navigation === navigation, load.interruption != nil,
+                          !webView.isLoading, let next = webView.load(URLRequest(url: url)) else { return false }
+                    load.navigation = next
+                    load.interruption = nil
+                    return true
+                }
+            }
+            load.interruption = PageInterruption(generation: load.generation, retry: retry)
+            if webView === (popup ?? pane) { onInterruption(load.interruption) }
         }
 
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
@@ -499,8 +550,10 @@ extension LakeOfferBrowser {
         }
 
         private func closePopup() {
+            guard popup != nil else { return }
             removePopup()
-            recoverMainIfBlank()
+            onInterruption(mainLoad.interruption)
+            if mainLoad.interruption == nil { recoverMainIfBlank() }
         }
 
         private func removePopup() {
@@ -511,10 +564,11 @@ extension LakeOfferBrowser {
             popup?.stopLoading()
             popup?.removeFromSuperview()
             popup = nil
+            popupLoad = PageLoad()
         }
 
         private func recoverMainIfBlank() {
-            guard let pane else { return }
+            guard let pane, !pane.isLoading, !awaitingFirstPage else { return }
             let current = pane.url?.absoluteString ?? ""
             let isBlank = current.isEmpty || current == "about:blank"
             guard isBlank, let destination else { return }
@@ -546,8 +600,6 @@ extension LakeOfferBrowser {
         }
     }
 }
-
-// MARK: - JavaScript dialogs
 
 extension LakeOfferBrowser.Coordinator {
     private static func topController(from pane: WKWebView) -> UIViewController? {

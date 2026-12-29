@@ -288,7 +288,7 @@ private struct SearchSession: View {
         switch action {
         case .back:
             game.cue(.tap)
-            game.back()
+            game.back(from: .play(task.id))
         case .zoomBy(let step):
             guard toolsAvailable else { return }
             zoom(to: attempt.zoom + step)

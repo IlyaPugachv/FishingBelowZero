@@ -12,7 +12,7 @@ struct LakeProgressView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            LakeHeader("Progress")
+            LakeHeader("Progress", route: .progress)
             FieldScroll {
                 VStack(alignment: .leading, spacing: 22) {
                     ProgressSummary(
@@ -249,7 +249,7 @@ private struct LocationStatistics: View {
                             )
                         }
                         LakeAction("View Location", icon: "btnMap", primary: false, cue: .map) {
-                            game.open(.location(stop.id))
+                            game.open(.location(stop.id), from: .progress)
                         }
                     }
                     .padding(.bottom, 20)

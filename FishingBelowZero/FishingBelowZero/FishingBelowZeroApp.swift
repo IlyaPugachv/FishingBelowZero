@@ -20,8 +20,6 @@ struct FishingBelowZeroApp: App {
     }
 }
 
-// MARK: - Launch attribution
-
 @MainActor
 enum CatchAttribution {
     private static let callbackTimeout = 2_500

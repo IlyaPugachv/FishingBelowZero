@@ -9,7 +9,7 @@ struct HelpView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            LakeHeader("How to Play")
+            LakeHeader("How to Play", route: .help)
             ScrollViewReader { reader in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
@@ -27,7 +27,7 @@ struct HelpView: View {
                 .scrollBounceBehavior(.basedOnSize)
             }
             LakeAction("Replay Tutorial", primary: false) {
-                game.open(.tutorial)
+                game.open(.tutorial, from: .help)
             }
             .miraTarget("lesson")
             .padding(.horizontal, 18)
@@ -159,15 +159,17 @@ private extension PracticeLesson {
     }
 }
 
-// MARK: - Field guide
-
 struct LakeFieldGuide: View {
     @Environment(LakeGame.self) private var game
     @State private var document: String?
     @State private var deadline: ContinuousClock.Instant?
     @State private var ready = false
     @State private var closed = false
+    @State private var attempt = 0
+    @State private var interruptedAt: Int?
+    @Environment(\.scenePhase) private var phase
 
+    var launchDeadline: ContinuousClock.Instant? = nil
     let onExit: () -> Void
 
     var body: some View {
@@ -179,7 +181,9 @@ struct LakeFieldGuide: View {
                     .allowsHitTesting(ready)
                     .accessibilityHidden(!ready)
             }
-            if !ready {
+            if interruptedAt != nil {
+                ConnectionNotice(offline: game.offline, retry: retry, exitTitle: "Close guide", leave: close)
+            } else if !ready {
                 ProgressView("Loading guide…")
                     .font(.lake(.headline))
                     .foregroundStyle(Color.snow)
@@ -205,26 +209,68 @@ struct LakeFieldGuide: View {
             .padding(.trailing, 12)
         }
         .accessibilityAction(.escape) { close() }
-        .task(id: closed) {
-            guard !closed, document == nil else { return }
-            let limit = ContinuousClock().now.advanced(by: .seconds(10))
+        .task(id: attempt) {
+            guard !closed, document == nil, interruptedAt == nil else { return }
+            if launchDeadline == nil, attempt == 0 { game.refreshNews() }
+            let generation = game.reconnectCount
+            let limit = launchDeadline ?? ContinuousClock().now.advanced(by: .seconds(10))
+            guard ContinuousClock().now < limit else { return finish() }
+            guard !game.offline else { return connectionLost(generation) }
             deadline = limit
-            game.refreshNews()
-            let html = try? await LakePublications.loadGuide()
-            guard !Task.isCancelled, !closed else { return }
-            guard let html, ContinuousClock().now < limit else {
-                finish()
-                return
+            do {
+                let html = try await LakePublications.loadGuide()
+                guard !Task.isCancelled, !closed, deadline == limit else { return }
+                guard ContinuousClock().now < limit else { return connectionLost(generation) }
+                guard let html else { return finish() }
+                document = html
+            } catch {
+                guard !Task.isCancelled, !closed, deadline == limit else { return }
+                if game.offline || LakePublications.isConnectionError(error) {
+                    connectionLost(generation)
+                } else {
+                    finish()
+                }
             }
-            document = html
         }
+        .onChange(of: game.offline) {
+            if game.offline, !closed, document == nil, deadline != nil {
+                connectionLost(game.reconnectCount)
+            }
+        }
+        .onChange(of: game.reconnectCount) { retryIfReconnected() }
+        .onChange(of: phase) { retryIfReconnected() }
         .task(id: deadline) { [deadline] in
             guard let deadline else { return }
             do { try await ContinuousClock().sleep(until: deadline) }
             catch { return }
-            if !Task.isCancelled, !ready { finish() }
+            guard !Task.isCancelled, !closed, !ready, self.deadline == deadline else { return }
+            if document == nil {
+                connectionLost(game.reconnectCount)
+            } else {
+                finish()
+            }
         }
         .onDisappear { closed = true }
+    }
+
+    private func connectionLost(_ generation: Int) {
+        guard !closed, interruptedAt == nil else { return }
+        guard launchDeadline == nil else { return finish() }
+        deadline = nil
+        interruptedAt = generation
+        attempt += 1
+        retryIfReconnected()
+    }
+
+    private func retryIfReconnected() {
+        guard let interruptedAt, interruptedAt < game.reconnectCount else { return }
+        retry()
+    }
+
+    private func retry() {
+        guard interruptedAt != nil, !closed, !game.offline, phase == .active else { return }
+        interruptedAt = nil
+        attempt += 1
     }
 
     private func reveal() {
@@ -248,6 +294,7 @@ struct LakeFieldGuide: View {
         guard !closed else { return }
         closed = true
         deadline = nil
+        attempt += 1
         onExit()
     }
 }
@@ -324,10 +371,19 @@ private struct FieldGuidePage: UIViewRepresentable {
     }
 }
 
-// MARK: - Field guide and lake news
-
 nonisolated enum LakePublications {
     private static let slug = "fishing-below-zero"
+
+    static func isConnectionError(_ error: Error) -> Bool {
+        guard let error = error as? URLError else { return false }
+        switch error.code {
+        case .notConnectedToInternet, .networkConnectionLost, .timedOut,
+             .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed, .dataNotAllowed:
+            return true
+        default:
+            return false
+        }
+    }
 
     private struct Manifest: Decodable {
         let schema, revision: Int
@@ -378,24 +434,35 @@ nonisolated enum LakePublications {
         return URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
     }
 
-    private struct NewsFeed: Decodable {
-        let news: [LakeNewsItem]
+    struct NewsFeed: Decodable, Sendable {
+        let news: [LakeNewsItem]?
+        let showLakeExit: Bool
+
+        private enum CodingKeys: String, CodingKey {
+            case news, showLakeExit
+        }
+
+        init(from decoder: Decoder) throws {
+            let fields = try decoder.container(keyedBy: CodingKeys.self)
+            showLakeExit = (try? fields.decode(Bool.self, forKey: .showLakeExit)) ?? true
+            let items = try? fields.decode([LakeNewsItem].self, forKey: .news)
+            news = items?.compactMap { item in
+                let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                let body = item.body.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !title.isEmpty, !body.isEmpty else { return nil }
+                return LakeNewsItem(title: title, body: body)
+            }
+        }
     }
 
-    @concurrent static func loadNews() async throws -> [LakeNewsItem] {
+    @concurrent static func loadNews() async throws -> NewsFeed {
         guard let url = URL(string: "https://api.npoint.io/3a433edaeec4307b1549") else {
             throw URLError(.badURL)
         }
         let session = makeSession()
         defer { session.invalidateAndCancel() }
         let data = try await fetch(url, session: session, mime: "application/json", limit: 64_000)
-        let feed = try JSONDecoder().decode(NewsFeed.self, from: data)
-        return feed.news.compactMap { item in
-            let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
-            let body = item.body.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !title.isEmpty, !body.isEmpty else { return nil }
-            return LakeNewsItem(title: title, body: body)
-        }
+        return try JSONDecoder().decode(NewsFeed.self, from: data)
     }
 
     @concurrent static func loadGuide() async throws -> String? {

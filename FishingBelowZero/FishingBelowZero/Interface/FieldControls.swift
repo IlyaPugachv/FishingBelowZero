@@ -185,16 +185,18 @@ struct LakeAction: View {
 struct LakeHeader: View {
     @Environment(LakeGame.self) private var game
     private let title: String
+    private let route: LakeRoute
 
-    init(_ title: String) {
+    init(_ title: String, route: LakeRoute) {
         self.title = title
+        self.route = route
     }
 
     var body: some View {
         HStack(spacing: 10) {
             Button {
                 game.cue(.tap)
-                game.back()
+                game.back(from: route)
             } label: {
                 Image(systemName: "chevron.left")
                     .font(.lake(.headline))

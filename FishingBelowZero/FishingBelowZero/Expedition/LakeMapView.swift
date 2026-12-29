@@ -10,7 +10,7 @@ struct LakeMapView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            LakeHeader("Map")
+            LakeHeader("Map", route: .map)
             if !type.isAccessibilitySize {
                 legend
             }
@@ -100,7 +100,7 @@ struct LakeMapView: View {
                 ) {
                     selected = stop.id
                     game.cue(.tap)
-                    game.open(.location(stop.id))
+                    game.open(.location(stop.id), from: .map)
                 }
                 .recordStationBounds(id: stop.id)
                 .id(stop.id)
