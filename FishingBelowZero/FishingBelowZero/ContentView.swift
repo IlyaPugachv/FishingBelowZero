@@ -360,7 +360,7 @@ struct LakePageView: View {
             }
         }
         .background((isGuide ? Color.deepIce : Color.black).ignoresSafeArea())
-        .overlay(alignment: .topLeading) {
+        .overlay(alignment: .topTrailing) {
             if game.showLakeExit {
                 Button(action: close) {
                     Image(systemName: "xmark")
@@ -369,29 +369,12 @@ struct LakePageView: View {
                         .frame(width: 26, height: 26)
                         .background(Color.black.opacity(0.52), in: Circle())
                         .padding(5)
-                        .frame(width: 44, height: 44, alignment: .topLeading)
+                        .frame(width: 44, height: 44, alignment: .topTrailing)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(isGuide ? "Close guide" : "Close offer")
                 .accessibilityIdentifier(isGuide ? "daily.guide.close" : "offer.close")
-            }
-        }
-        .overlay(alignment: .topTrailing) {
-            if isGuide, let policy = LakePublications.privacyPolicyURL {
-                Link(destination: policy) {
-                    Label("Privacy Policy", systemImage: "hand.raised")
-                        .font(.lake(.caption, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(Color.black.opacity(0.65), in: Capsule())
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("Opens in your browser.")
-                .padding(.trailing, 8)
             }
         }
         .interactiveDismissDisabled()

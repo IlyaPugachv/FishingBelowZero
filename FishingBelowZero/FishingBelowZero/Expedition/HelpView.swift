@@ -252,6 +252,14 @@ final class FieldGuideReader: NSObject, WKNavigationDelegate, WKUIDelegate {
         preferences: WKWebpagePreferences,
         decisionHandler: @escaping @MainActor (WKNavigationActionPolicy, WKWebpagePreferences) -> Void
     ) {
+        if source === pane, state == .ready, action.navigationType == .linkActivated,
+           action.sourceFrame.isMainFrame, action.targetFrame?.isMainFrame == true,
+           let policy = LakePublications.privacyPolicyURL,
+           action.request.url?.absoluteString == policy.absoluteString {
+            decisionHandler(.cancel, preferences)
+            UIApplication.shared.open(policy)
+            return
+        }
         let local = source === pane && state == .loading && action.targetFrame?.isMainFrame == true
             && action.navigationType == .other && action.request.url?.absoluteString == "about:blank"
         if local { preferences.allowsContentJavaScript = false }

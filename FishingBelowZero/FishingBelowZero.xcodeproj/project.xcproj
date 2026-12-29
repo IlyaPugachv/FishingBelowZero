@@ -85,7 +85,7 @@
         "INFOPLIST_FILE": "FishingBelowZero/Info.plist",
         "INFOPLIST_KEY_CFBundleDisplayName": "Fishing Below Zero",
         "INFOPLIST_KEY_NSCameraUsageDescription": "An offer page can use your camera to take a photo. You can solve the puzzles at all 12 fishing spots without camera access.",
-        "INFOPLIST_KEY_NSUserTrackingUsageDescription": "We share device identifiers with advertising partners to see which ads led you to our spot-the-difference puzzles and to request in-game offers.",
+        "INFOPLIST_KEY_NSUserTrackingUsageDescription": "We share your device IDs to see which ads brought you here and to request in-game offers.",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",
         "INFOPLIST_KEY_UILaunchStoryboardName": "LaunchScreen",
