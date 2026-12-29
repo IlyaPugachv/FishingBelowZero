@@ -272,50 +272,44 @@ private struct LessonProgress: View {
 }
 
 extension CatchAttribution {
-    private static var pendingConsent: Task<Void, Never>?
-    private(set) static var presentingConsent = false
+    private static var pendingConsent: Task<Bool, Never>?
 
     static var allowed: Bool {
         ATTrackingManager.trackingAuthorizationStatus == .authorized
     }
 
-    static func askForConsent() async {
-        if let pendingConsent {
-            await pendingConsent.value
-            return
-        }
-        let task = Task<Void, Never> {
-            do { try await resolveConsent() } catch { return }
+    static func askForConsent(until deadline: ContinuousClock.Instant) async -> Bool {
+        if let pendingConsent { return await pendingConsent.value }
+        let task = Task<Bool, Never> {
+            do { return try await resolveConsent(until: deadline) } catch { return false }
         }
         pendingConsent = task
-        await task.value
+        return await task.value
     }
 
-    private static func resolveConsent() async throws {
+    private static func resolveConsent(until deadline: ContinuousClock.Instant) async throws -> Bool {
         if ATTrackingManager.trackingAuthorizationStatus == .notDetermined {
             guard let reason = Bundle.main.object(forInfoDictionaryKey: "NSUserTrackingUsageDescription") as? String,
-                  !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+                  !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
         }
+        let clock = ContinuousClock()
         while ATTrackingManager.trackingAuthorizationStatus == .notDetermined {
-            try await waitForForeground()
+            guard clock.now < deadline else { return false }
+            guard UIApplication.shared.applicationState == .active else {
+                try await Task.sleep(for: .milliseconds(250))
+                continue
+            }
             try await Task.sleep(for: .milliseconds(600))
-            try await waitForForeground()
             guard ATTrackingManager.trackingAuthorizationStatus == .notDetermined else { break }
-            presentingConsent = true
+            guard clock.now < deadline else { return false }
+            guard UIApplication.shared.applicationState == .active else { continue }
             _ = await ATTrackingManager.requestTrackingAuthorization()
-            presentingConsent = false
         }
         for _ in 0..<20 {
-            guard allowed, advertisingID == nil else { return }
+            guard allowed, advertisingID == nil else { break }
             try await Task.sleep(for: .milliseconds(150))
         }
-    }
-
-    private static func waitForForeground() async throws {
-        while UIApplication.shared.applicationState != .active {
-            try await Task.sleep(for: .milliseconds(250))
-        }
-        try Task.checkCancellation()
+        return true
     }
 
     private static var advertisingID: String? {

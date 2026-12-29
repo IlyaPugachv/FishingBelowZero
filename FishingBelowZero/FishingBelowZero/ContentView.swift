@@ -524,7 +524,7 @@ extension LakeOfferPage.Coordinator {
 }
 
 @MainActor
-final class FishingAppDelegate: NSObject, UIApplicationDelegate, MessagingDelegate, UNUserNotificationCenterDelegate {
+final class FishingAppDelegate: NSObject, UIApplicationDelegate, MessagingDelegate {
     static let iceCampPageStore = WKWebsiteDataStore.default()
 
     private static var apnsRegistration: Data?
@@ -555,31 +555,14 @@ final class FishingAppDelegate: NSObject, UIApplicationDelegate, MessagingDelega
         if FirebaseApp.app() != nil {
             Messaging.messaging().delegate = self
         }
-        UNUserNotificationCenter.current().delegate = self
         application.registerForRemoteNotifications()
+        let options: UNAuthorizationOptions = [.provisional, .alert, .badge, .sound]
+        UNUserNotificationCenter.current().requestAuthorization(options: options) { _, _ in }
         return true
     }
 
-    nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter,
-        willPresent notification: UNNotification,
-        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
-    ) {
-        completionHandler([.banner, .sound, .badge])
-    }
-
-    nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter,
-        didReceive action: UNNotificationResponse,
-        withCompletionHandler completionHandler: @escaping () -> Void
-    ) {
-        defer { completionHandler() }
-        guard action.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
-        center.removeDeliveredNotifications(withIdentifiers: [action.notification.request.identifier])
-    }
-
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken registration: Data) {
-        if Self.apnsRegistration != registration {
+        if let previous = Self.apnsRegistration, previous != registration {
             Self.registrationGeneration += 1
             Self.fcmRegistration = nil
         }
@@ -607,56 +590,41 @@ final class FishingAppDelegate: NSObject, UIApplicationDelegate, MessagingDelega
     }
 
     nonisolated func messaging(_ messaging: Messaging, didReceiveRegistrationToken registrationID: String?) {
-        guard let registrationID, !registrationID.isEmpty, let callbackAPNs = messaging.apnsToken else { return }
+        let callbackAPNs = messaging.apnsToken
         Task { @MainActor in
-            guard !Self.registrationFailed, Self.apnsRegistration == callbackAPNs,
-                  Self.fcmRegistration != registrationID else { return }
-            Self.fcmRegistration = registrationID
-        }
-    }
-
-    static func askForNotifications() {
-        Task { @MainActor in
-            if UIApplication.shared.applicationState != .active {
-                for await _ in NotificationCenter.default.notifications(named: UIApplication.didBecomeActiveNotification) {
-                    if UIApplication.shared.applicationState == .active { break }
-                }
-            }
-            let options: UNAuthorizationOptions = [.alert, .badge, .sound]
-            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: options)
+            guard !Self.registrationFailed, callbackAPNs == nil || callbackAPNs == Self.apnsRegistration else { return }
+            Self.fcmRegistration = registrationID.flatMap { $0.isEmpty ? nil : $0 }
         }
     }
 
     static var fcmDeliveryID: String { fcmRegistration ?? "pusherror" }
 
     static func prepareNotificationDelivery() async {
-        guard FirebaseApp.app() != nil else { return }
-        let clock = ContinuousClock()
-        let deadline = clock.now.advanced(by: .seconds(3))
-        while apnsRegistration == nil && !registrationFailed && clock.now < deadline {
-            let nextCheck = clock.now.advanced(by: .milliseconds(250))
-            do { try await clock.sleep(until: min(deadline, nextCheck)) }
-            catch { return }
-        }
-        guard let apnsRegistration, !registrationFailed, fcmRegistration == nil else { return }
+        guard FirebaseApp.app() != nil, fcmRegistration == nil, !Task.isCancelled else { return }
+        await refreshFCMRegistration()
+        guard fcmRegistration == nil else { return }
 
+        do {
+            for _ in 0..<12 {
+                if apnsRegistration != nil || registrationFailed { break }
+                try await Task.sleep(for: .milliseconds(250))
+            }
+            guard let registration = apnsRegistration else { return }
+            for _ in 0..<4 {
+                guard !Task.isCancelled, apnsRegistration == registration, fcmRegistration == nil else { return }
+                await refreshFCMRegistration()
+                if fcmRegistration != nil { return }
+                try await Task.sleep(for: .milliseconds(500))
+            }
+        } catch { return }
+    }
+
+    private static func refreshFCMRegistration() async {
         let generation = registrationGeneration
-        let messaging = Messaging.messaging()
-        for attempt in 1...5 {
-            guard !Task.isCancelled, generation == registrationGeneration,
-                  messaging.apnsToken == apnsRegistration, fcmRegistration == nil else { return }
-            let registrationID = try? await messaging.token()
-            guard !Task.isCancelled, generation == registrationGeneration,
-                  messaging.apnsToken == apnsRegistration, fcmRegistration == nil else { return }
-            if let registrationID, !registrationID.isEmpty {
-                fcmRegistration = registrationID
-                return
-            }
-            if attempt < 5 {
-                do { try await Task.sleep(for: .milliseconds(500)) }
-                catch { return }
-            }
-        }
+        guard let registrationID = try? await Messaging.messaging().token(),
+              !registrationID.isEmpty, !Task.isCancelled, generation == registrationGeneration,
+              fcmRegistration == nil else { return }
+        fcmRegistration = registrationID
     }
 
     func application(

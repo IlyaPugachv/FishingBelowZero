@@ -126,7 +126,6 @@ final class LakeGame {
     @ObservationIgnored private var launchOffer: URL?
     @ObservationIgnored private var pendingArrival: ArrivalPayload?
     @ObservationIgnored private(set) var launchDeadline: ContinuousClock.Instant?
-    @ObservationIgnored private var consentPause: ContinuousClock.Instant?
     @ObservationIgnored private let signalMonitor = NWPathMonitor()
     private(set) var signalLost = false
     private(set) var signalRestorations = 0
@@ -203,15 +202,19 @@ final class LakeGame {
     func prepareArrival() {
         guard arrival == .loading, startDecision == nil else { return }
         let clock = ContinuousClock()
-        launchDeadline = clock.now.advanced(by: .seconds(8))
+        let launchWindow = Duration.seconds(8)
         startDecision = Task { [weak self] in
             let earliest = clock.now.advanced(by: .seconds(Double.random(in: 2.09...5.09)))
-            await CatchAttribution.askForConsent()
+            let resolved = await CatchAttribution.askForConsent(until: clock.now.advanced(by: launchWindow))
             guard let self, !Task.isCancelled, self.arrival == .loading else { return }
-            self.endConsentPause()
-            guard let deadline = self.launchDeadline, clock.now < deadline else { return }
+            guard resolved else {
+                self.launchDeadline = clock.now
+                self.decisionReady = true
+                return
+            }
+            let deadline = clock.now.advanced(by: launchWindow)
+            self.launchDeadline = deadline
             CatchAttribution.start()
-            FishingAppDelegate.askForNotifications()
             guard !self.signalLost else {
                 self.decisionReady = true
                 return
@@ -233,13 +236,14 @@ final class LakeGame {
 
     func finishArrivalIfReady(_ result: Result<ArrivalPayload, LakeFailure>) -> Bool {
         guard arrival == .loading else { return true }
-        guard active, let launchDeadline else { return false }
+        guard active else { return false }
         switch result {
         case .failure(let problem):
             endLaunchDecision()
             arrival = .recovery(problem)
             cue(.error)
         case .success(let payload):
+            guard let launchDeadline else { return false }
             let canPresentOffer = !signalLost && ContinuousClock().now < launchDeadline
             guard decisionReady || !canPresentOffer else { return false }
             let offer = launchOffer
@@ -263,7 +267,6 @@ final class LakeGame {
         startDecision?.cancel()
         startDecision = nil
         launchOffer = nil
-        consentPause = nil
     }
 
     func leaveOffer(_ offerLink: URL, directlyToGame: Bool = false) {
@@ -663,20 +666,7 @@ final class LakeGame {
         soundscape.respond(event, sound: sound, haptics: haptics)
     }
 
-    private func endConsentPause() {
-        guard let pause = consentPause else { return }
-        launchDeadline = launchDeadline?.advanced(by: pause.duration(to: ContinuousClock().now))
-        consentPause = nil
-    }
-
     func sceneActivity(_ phase: ScenePhase) {
-        if arrival == .loading {
-            if phase == .inactive, active, CatchAttribution.presentingConsent {
-                consentPause = ContinuousClock().now
-            } else if phase != .inactive {
-                endConsentPause()
-            }
-        }
         let foreground = phase == .active
         guard foreground != active else { return }
         active = foreground

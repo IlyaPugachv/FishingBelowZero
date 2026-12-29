@@ -103,8 +103,17 @@ struct LoadingArt: View {
             .accessibilityHidden(second < 0.5)
     }
 
+    private var loadingCaption: String {
+        switch elapsed {
+        case 2.4..<3.8: "Packing the Field Guide…"
+        case 3.8..<5.2: "Checking the ice…"
+        default: "Preparing Lake News…"
+        }
+    }
+
     private func indicator(in scene: LakeOpening) -> some View {
         let reveal = scene.fade(0, 0.32)
+        let caption = loadingCaption
         return ZStack {
             ProgressView()
                 .progressViewStyle(.circular)
@@ -113,8 +122,9 @@ struct LoadingArt: View {
                 .frame(width: 32, height: 32)
                 .background(Color.deepIce.opacity(0.92), in: Circle())
                 .position(scene.reel)
-                .accessibilityLabel("Loading scenes…")
-            Text("Loading scenes…")
+                .accessibilityLabel(caption)
+            Text(caption)
+                .contentTransition(.opacity)
                 .font(.lake(.subheadline))
                 .foregroundStyle(Color.snow)
                 .lineLimit(1)
@@ -123,6 +133,7 @@ struct LoadingArt: View {
                 .padding(.vertical, 7)
                 .background(LinearGradient.lakeGlass, in: Capsule())
                 .overlay { Capsule().strokeBorder(Color.iceBlue.opacity(0.55)) }
+                .animation(gentle ? nil : .easeInOut(duration: 0.2), value: caption)
                 .frame(maxWidth: scene.size.width - 32)
                 .position(
                     x: scene.reel.x,

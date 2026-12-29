@@ -217,9 +217,8 @@ extension LakeOfferPage {
             pane.navigationDelegate = self
             pane.uiDelegate = self
             awaitingFirstPage = true
-            let deadline = game.launchDeadline ?? ContinuousClock().now
             firstPageTimeout = Task { [weak self] in
-                do { try await ContinuousClock().sleep(until: deadline) }
+                do { try await Task.sleep(for: .seconds(8)) }
                 catch { return }
                 guard !Task.isCancelled else { return }
                 self?.finishFirstPage(failed: true)
@@ -244,12 +243,21 @@ extension LakeOfferPage {
             loadDestinationIfReady()
         }
 
+        func webView(_ sourcePage: WKWebView, didCommit navigation: WKNavigation!) {
+            acceptFirstPage(sourcePage, navigation: navigation)
+        }
+
+        private func acceptFirstPage(_ sourcePage: WKWebView, navigation: WKNavigation?) {
+            guard awaitingFirstPage, sourcePage === pane, isUserAgentReady,
+                  let navigation, navigation !== preparation, navigation === mainLoad.navigation,
+                  let scheme = sourcePage.url?.scheme?.lowercased(), scheme == "https" || scheme == "http" else { return }
+            finishFirstPage(failed: false)
+        }
+
         func webView(_ sourcePage: WKWebView, didFinish navigation: WKNavigation!) {
-            guard sourcePage === pane || sourcePage === popup else { return }
+            guard sourcePage === pane else { return }
             guard let preparation, navigation === preparation else {
-                let load = sourcePage === pane ? mainLoad : popupLoad
-                guard let navigation, navigation === load.navigation else { return }
-                if sourcePage === pane { finishFirstPage(failed: false) }
+                acceptFirstPage(sourcePage, navigation: navigation)
                 return
             }
             guard awaitingFirstPage, !isUserAgentReady else { return }
@@ -283,7 +291,7 @@ extension LakeOfferPage {
         private func loadDestinationIfReady() {
             guard isUserAgentReady, let pane, let destination, destination != lastDestination else { return }
             guard awaitingFirstPage, game.arrival == .offer(destination) else { return }
-            guard !game.signalLost, let deadline = game.launchDeadline, ContinuousClock().now < deadline else {
+            guard !game.signalLost else {
                 finishFirstPage(failed: true)
                 return
             }
@@ -297,8 +305,7 @@ extension LakeOfferPage {
             awaitingFirstPage = false
             firstPageTimeout?.cancel()
             firstPageTimeout = nil
-            let expired = game.launchDeadline.map { ContinuousClock().now >= $0 } ?? true
-            if failed || expired { onInitialFailure() }
+            if failed { onInitialFailure() }
         }
 
         func webView(_ sourcePage: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
